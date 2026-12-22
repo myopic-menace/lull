@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
             ui.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (web != null) web.performHapticFeedback("win".equals(kind) ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.REJECT);
+                    if (web != null) web.performHapticFeedback("win".equals(kind) ? HapticFeedbackConstants.CONFIRM : "tap".equals(kind) ? HapticFeedbackConstants.VIRTUAL_KEY : HapticFeedbackConstants.REJECT);
                 }
             });
         }

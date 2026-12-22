@@ -10,7 +10,7 @@
   // When a turn doesn't fit, try these small shifts [x, y] in order.
   const KICK = { '01': [[-1, 0], [-1, -1], [0, 2], [-1, 2]], '10': [[1, 0], [1, 1], [0, -2], [1, -2]], '12': [[1, 0], [1, 1], [0, -2], [1, -2]], '21': [[-1, 0], [-1, -1], [0, 2], [-1, 2]], '23': [[1, 0], [1, -1], [0, 2], [1, 2]], '32': [[-1, 0], [-1, 1], [0, -2], [-1, -2]], '30': [[-1, 0], [-1, 1], [0, -2], [-1, -2]], '03': [[1, 0], [1, -1], [0, 2], [1, 2]] };
   const KICK_I = { '01': [[-2, 0], [1, 0], [-2, 1], [1, -2]], '10': [[2, 0], [-1, 0], [2, -1], [-1, 2]], '12': [[-1, 0], [2, 0], [-1, -2], [2, 1]], '21': [[1, 0], [-2, 0], [1, 2], [-2, -1]], '23': [[2, 0], [-1, 0], [2, -1], [-1, 2]], '32': [[-2, 0], [1, 0], [-2, 1], [1, -2]], '30': [[1, 0], [-2, 0], [1, 2], [-2, -1]], '03': [[-1, 0], [2, 0], [-1, -2], [2, 1]] };
-  function game(rnd) {
+  function game(rnd, saved) { // saved: a game as JSON kept it, to go on with
     const g = { grid: Array.from({ length: H }, () => Array(W).fill('')), queue: [], held: '', canHold: true, score: 0, lines: 0, level: 1, over: false, fall: 0, rest: 0, nudges: 0, p: null };
     const cells = (p = g.p) => SHAPES[p.k].turns[p.r].map(([x, y]) => [p.x + x, p.y + y]);
     const fits = p => cells(p).every(([x, y]) => x >= 0 && x < W && y < H && (y < 0 || !g.grid[y][x]));
@@ -48,7 +48,7 @@
       if (!fits({ ...g.p, y: g.p.y + 1 })) { g.rest += dt; if (g.rest >= .5) return lock(); }
       return null;
     }
-    spawn();
+    if (saved) for (const k of Object.keys(g)) { if (k in saved) g[k] = saved[k]; } else spawn();
     return Object.assign(g, { cells, fits, shift, turn, down, drop, hold, ghost, tick, pace });
   }
   const api = { W, H, HIDDEN: 2, SHAPES, game };

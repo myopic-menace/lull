@@ -30,6 +30,14 @@ const Sound = (() => {
     lane: () => hiss(900, 1700, .08, .2, .8),
     jump: () => tone(260, 560, .19, .18, 'triangle'),
     slide: () => hiss(1800, 500, .24, .28, .7),
+    slip: () => hiss(1300, 900, .05, .16, .8),
+    merge: () => { tone(420, 520, .09, .16, 'triangle'); hiss(1300, 900, .05, .14, .8); },
+    turn: () => tone(520, 600, .05, .1, 'triangle'),
+    place: () => { tone(200, 130, .07, .24); hiss(900, 500, .04, .18, .8); },
+    clear: () => [659, 880, 1175].forEach((f, i) => tone(f, f, .22, .14, 'triangle', i * .06)),
+    mark: () => tone(740, 740, .045, .1, 'triangle'),
+    dig: () => hiss(700, 420, .07, .3, .8),
+    slap: () => { hiss(1900, 500, .09, .9, .5); tone(230, 90, .1, .4); },
     hit: () => { hiss(420, 110, .28, .9, .6); tone(150, 55, .3, .45); }
   };
   return { play(n) { try { if (wake()) PLAY[n](); } catch (e) { /* no sound is fine */ } }, sleep() { if (ac && ac.state === 'running') ac.suspend(); } };
