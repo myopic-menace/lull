@@ -52,7 +52,7 @@ const RED = c => ((c / 13) | 0) % 2;
     run('run', 393, 873, async ({ p, J, shot, open, back, swipe }) => {
       await open('run'); await p.waitForFunction(() => Lull.view, null, { timeout: 10000 }); await p.waitForTimeout(500); await shot('fox'); await p.click('[data-h=robot]'); await p.waitForTimeout(400); await shot('robot'); ok('hero is saved', await J(() => Lull.data.run.hero === 'robot'));
       await swipe(-70, 0); ok('a swipe starts and moves', await J(() => { const s = Lull.view.state(); return s.mode === 'play' && s.lane === -1; })); await swipe(70, 0); await swipe(0, -70); await J(() => { TEST_STILL = 1; }); ok('back pauses first', await back() && await J(() => Lull.view.state().paused)); await swipe(70, 0); 
-      await J(() => { TEST_STILL = 0; }); await p.waitForFunction(() => Lull.view.state().mode === 'over', null, { timeout: 40000 }); await p.waitForTimeout(700); await shot('over'); ok('best is saved', await J(() => JSON.parse(localStorage.lull).run.best > 0));
+      await J(() => { TEST_STILL = 0; for (let i = 0; i < 90 && Lull.view.state().mode !== 'over'; i++) Lull.view.advance(60); }); ok('running into something ends it', await J(() => Lull.view.state().mode === 'over')); await p.waitForTimeout(700); await shot('over'); ok('best is saved', await J(() => JSON.parse(localStorage.lull).run.best > 0));
       await back(); ok('home', await p.locator('#home').isVisible());
     }),
     run('twos', 393, 873, async ({ p, J, shot, open, back, swipe }) => {
