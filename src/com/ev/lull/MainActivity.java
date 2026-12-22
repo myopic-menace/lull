@@ -37,8 +37,8 @@ public class MainActivity extends Activity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WebView web;
-    private boolean ready, playing;
-    private int top, bottom;
+    private boolean ready;
+    private int top, bottom, guardTop, guardBottom;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -89,10 +89,11 @@ public class MainActivity extends Activity {
         if (ready && web != null) web.evaluateJavascript("window.Lull&&Lull.insets(" + top + "," + bottom + ")", null);
     }
 
-    /** In the flyer and the runner a swipe from the side belongs to the game, not to Android's back gesture. */
+    /** Between these two heights a swipe from the side belongs to the game, not to Android's back gesture. */
     private void edges() {
         if (web == null) return;
-        web.setSystemGestureExclusionRects(playing ? Collections.singletonList(new Rect(0, 0, web.getWidth(), web.getHeight())) : Collections.<Rect>emptyList());
+        float d = getResources().getDisplayMetrics().density;
+        web.setSystemGestureExclusionRects(guardBottom > guardTop ? Collections.singletonList(new Rect(0, Math.round(guardTop * d), web.getWidth(), Math.round(guardBottom * d))) : Collections.<Rect>emptyList());
     }
 
     private void back() {
@@ -132,13 +133,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void guard(final int from, final int to) {
+            ui.post(new Runnable() {
+                @Override
+                public void run() { guardTop = from; guardBottom = to; edges(); }
+            });
+        }
+
+        /** Hides Android's bars for the flyer and the runner. */
+        @JavascriptInterface
         public void play(final boolean on) {
             ui.post(new Runnable() {
                 @Override
                 public void run() {
                     if (web == null) return;
-                    playing = on;
-                    edges();
                     WindowInsetsController c = getWindow().getInsetsController();
                     if (c == null) return;
                     c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);

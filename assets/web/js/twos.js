@@ -39,5 +39,5 @@ function twosView(el, app) {
     if (a === 'undo' && G.past.length) { G.cur = G.past.pop(); draw(); app.sfx('slip'); app.save(); }
     if (a === 'home') app.home();
   };
-  draw(); return { state: () => G.cur, stop() { app.save(); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
+  draw(); app.guardBoard(q('.tb')); return { state: () => G.cur, stop() { app.save(); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
 }
