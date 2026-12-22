@@ -1,0 +1,199 @@
+package com.ev.lull;
+
+import android.app.Activity;
+import android.content.res.AssetManager;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Collections;
+
+/** One WebView showing assets/web. Nothing is ever loaded from the network. */
+public class MainActivity extends Activity {
+    static final String HOST = "appassets.androidplatform.net";
+    static final String ORIGIN = "https://" + HOST;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private WebView web;
+    private boolean ready, playing;
+    private int top, bottom;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().setDecorFitsSystemWindows(false);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#04091A"));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHapticFeedbackEnabled(true);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setSupportZoom(false);
+        s.setTextZoom(100);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Bridge(), "LullNative");
+        web.setWebViewClient(new Client());
+        web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                // Counted as if the bars were showing, so nothing jumps when a game hides them.
+                android.graphics.Insets b = in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                float d = getResources().getDisplayMetrics().density;
+                top = Math.round(b.top / d);
+                bottom = Math.round(b.bottom / d);
+                pushInsets();
+                return in;
+            }
+        });
+        web.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) { edges(); }
+        });
+        setContentView(web);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, new OnBackInvokedCallback() {
+                @Override
+                public void onBackInvoked() { back(); }
+            });
+        }
+        web.loadUrl(ORIGIN + "/app/index.html");
+    }
+
+    private void pushInsets() {
+        if (ready && web != null) web.evaluateJavascript("window.Lull&&Lull.insets(" + top + "," + bottom + ")", null);
+    }
+
+    /** In the flyer and the runner a swipe from the side belongs to the game, not to Android's back gesture. */
+    private void edges() {
+        if (web == null) return;
+        web.setSystemGestureExclusionRects(playing ? Collections.singletonList(new Rect(0, 0, web.getWidth(), web.getHeight())) : Collections.<Rect>emptyList());
+    }
+
+    private void back() {
+        if (!ready || web == null) { finish(); return; }
+        web.evaluateJavascript("window.Lull?Lull.back():false", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() { back(); }
+
+    @Override
+    protected void onPause() {
+        if (ready && web != null) web.evaluateJavascript("window.Lull&&Lull.sleep()", null);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) { web.destroy(); web = null; }
+        super.onDestroy();
+    }
+
+    private class Bridge {
+        /** Vibration through the phone's own touch feedback, which needs no permission. */
+        @JavascriptInterface
+        public void buzz(final String kind) {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (web != null) web.performHapticFeedback("win".equals(kind) ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.REJECT);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void play(final boolean on) {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (web == null) return;
+                    playing = on;
+                    edges();
+                    WindowInsetsController c = getWindow().getInsetsController();
+                    if (c == null) return;
+                    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    if (on) c.hide(WindowInsets.Type.systemBars()); else c.show(WindowInsets.Type.systemBars());
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String version() { return BuildConfig.VERSION; }
+    }
+
+    private class Client extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            String p = u.getPath();
+            if (!"https".equals(u.getScheme())) return null; // data: pictures
+            if (HOST.equals(u.getHost()) && p != null && p.startsWith("/app/") && !p.contains("..")) {
+                try {
+                    InputStream in = getAssets().open("web/" + p.substring(5), AssetManager.ACCESS_STREAMING);
+                    String m = mime(p);
+                    return new WebResourceResponse(m, m.startsWith("text/") ? "utf-8" : null, in);
+                } catch (IOException e) { /* not there */ }
+            }
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, new ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) { return !HOST.equals(req.getUrl().getHost()); }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            ready = true;
+            pushInsets();
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            // Android took the page's memory back. Start it again: the game was saved after every move.
+            if (web == view) {
+                ((ViewGroup) view.getParent()).removeView(view);
+                view.destroy();
+                web = null;
+                recreate();
+            }
+            return true;
+        }
+    }
+
+    private static String mime(String p) {
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "text/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".ttf")) return "font/ttf";
+        return "application/octet-stream";
+    }
+}

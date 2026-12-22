@@ -1,0 +1,45 @@
+// Nonogram. A picture is an array of strings, "#" filled and "." empty. Cells while solving: 0 unknown, 1 filled, 2 empty.
+(function (root) {
+  const runs = a => { const o = []; let n = 0; for (const f of a) { if (f) n++; else if (n) { o.push(n); n = 0; } } if (n) o.push(n); return o; };
+  function clues(pic) { const g = pic.map(r => [...r].map(c => c === '#')); return { rows: g.map(runs), cols: g[0].map((_, x) => runs(g.map(r => r[x]))) }; }
+  // What is certain in one line. Returns the new line, or null if the line can't work.
+  function line(clue, cells) {
+    const n = cells.length, k = clue.length, memo = new Map(), can1 = Array(n).fill(false), can2 = Array(n).fill(false);
+    const fits = (i, c) => { // can clues c.. be placed from cell i on?
+      const key = i * 64 + c; if (memo.has(key)) return memo.get(key);
+      let ok = false;
+      if (i >= n) ok = c === k;
+      else {
+        if (cells[i] !== 1 && fits(i + 1, c)) { can2[i] = true; ok = true; }
+        if (c < k && i + clue[c] <= n) { const e = i + clue[c]; let free = e === n || cells[e] !== 1; for (let j = i; free && j < e; j++) if (cells[j] === 2) free = false; if (free && fits(Math.min(n, e + 1), c + 1)) { for (let j = i; j < e; j++) can1[j] = true; if (e < n) can2[e] = true; ok = true; } }
+      }
+      memo.set(key, ok); return ok;
+    };
+    return fits(0, 0) ? cells.map((_, i) => can1[i] && can2[i] ? 0 : can1[i] ? 1 : 2) : null;
+  }
+  // Solves by certainty alone, never a guess. done is true only when the picture is the one and only answer.
+  function solve(c) {
+    const h = c.rows.length, w = c.cols.length, g = Array.from({ length: h }, () => Array(w).fill(0)); let change = true, rounds = 0;
+    while (change) {
+      change = false; rounds++;
+      for (let y = 0; y < h; y++) { const l = line(c.rows[y], g[y]); if (!l) return { ok: false }; if (l.some((v, x) => v !== g[y][x])) { g[y] = l; change = true; } }
+      for (let x = 0; x < w; x++) { const l = line(c.cols[x], g.map(r => r[x])); if (!l) return { ok: false }; l.forEach((v, y) => { if (v !== g[y][x]) { g[y][x] = v; change = true; } }); }
+    }
+    return { ok: true, done: g.every(r => r.every(Boolean)), grid: g, rounds };
+  }
+  // Solved means every clue matches, so another valid answer also counts.
+  const solved = (c, g) => c.rows.every((r, y) => '' + r === '' + runs(g[y].map(v => v === 1))) && c.cols.every((r, x) => '' + r === '' + runs(g.map(l => l[x] === 1)));
+  const lineDone = (clue, cells) => '' + clue === '' + runs(cells.map(v => v === 1));
+  const hint = (c, g) => { for (let y = 0; y < g.length; y++) { const l = line(c.rows[y], g[y]); if (l) { const x = l.findIndex((v, i) => v && !g[y][i]); if (x >= 0) return { x, y, v: l[x] }; } } for (let x = 0; x < g[0].length; x++) { const l = line(c.cols[x], g.map(r => r[x])); if (l) { const y = l.findIndex((v, i) => v && !g[i][x]); if (y >= 0) return { x, y, v: l[y] }; } } return null; };
+  // An endless supply: mirrored random shapes that can be solved without guessing.
+  function make(size, rnd) {
+    for (;;) {
+      const half = Math.ceil(size / 2), g = Array.from({ length: size }, () => Array.from({ length: half }, () => rnd() < .56));
+      const s = g.map((r, y) => r.map((v, x) => { let n = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (g[y + a]?.[x + b]) n++; return n > 4 ? true : n < 3 ? false : v; }));
+      const pic = s.map(r => [...Array(size).keys()].map(x => r[x < half ? x : size - 1 - x] ? '#' : '.').join(''));
+      const c = clues(pic); if (c.rows.every(r => r.length) && c.cols.every(r => r.length) && solve(c).done) return pic;
+    }
+  }
+  const api = { clues, line, solve, solved, lineDone, hint, make };
+  if (typeof module !== 'undefined') module.exports = api; else root.Nonogram = api;
+})(this);
