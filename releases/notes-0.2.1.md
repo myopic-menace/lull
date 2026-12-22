@@ -1,0 +1,2 @@
+- The back button in Solitaire works again.
+- Android's back swipe works in every game. While you run in Rooftop Dash, and on the 2048 and Nonogram boards, a swipe still belongs to the game.

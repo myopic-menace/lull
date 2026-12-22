@@ -9,6 +9,7 @@ Small games for a spare moment, and Solitaire. Android, offline, no ads, no perm
 - `src/` one Activity with a WebView. `assets/web/` is the whole app, plain JavaScript with no build step.
 - `js/app.js` saving, screens, sheets. `js/rules/` the rules of each game, with no screen code.
 - `js/solitaire.js`, `js/flyer.js`, `js/runner.js`, `js/twos.js`, `js/blocks.js`, `js/ratslap.js`, `js/nonogram.js`, `js/sudoku.js`, `js/mines.js` the screens. A game is drawn 412 units wide and scaled to the phone.
+- A new screen must be leavable: `test/ui.cjs` taps the back button and uses Android back in every game.
 - `js/bits.js` what the board games share: top bar, bottom bar, clock, end box, new game sheet.
 - `js/pictures.js` the nonogram pictures. Solved ones are saved by name, so don't rename them.
 - `js/deals.js` winnable deal numbers, made by `tools/make-deals.js`. Changing how `deal()` shuffles breaks them and saved games.

@@ -41,12 +41,17 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const closeSheet = () => { $('sheet').hidden = true; onSheet = null; };
   $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else onSheet?.(e); };
 
+  // The part of the screen where a swipe from the side belongs to the game, not to Android's back gesture. Keep it as small as the game allows.
+  let guarded = '0,0';
+  function guard(a, b) { const n = [Math.round(a), Math.round(b)]; if (n.join() === guarded) return; guarded = n.join(); window.LullNative?.guard?.(...n); }
+  const guardBoard = e => { const r = e.getBoundingClientRect(); guard(r.top, r.bottom); };
+
   // ---- games: drawn 412 units wide, scaled to the screen
-  const app = { data, save, sfx, buzz, say, sheet, closeSheet, sheetOpen: () => !$('sheet').hidden, home: goHome, redraw: () => show(where) };
+  const app = { data, save, sfx, buzz, say, sheet, closeSheet, sheetOpen: () => !$('sheet').hidden, home: goHome, guard, guardBoard, redraw: () => show(where) };
   function show(g) {
-    view?.stop(); view = null; where = g;
+    view?.stop(); view = null; where = g; guard(0, 0);
     const box = $('game'); box.hidden = g === 'home'; $('home').hidden = g !== 'home';
-    window.LullNative?.play?.(['fly', 'run', 'twos', 'blocks', 'nono'].includes(g));
+    window.LullNative?.play?.(g === 'fly' || g === 'run');
     if (g === 'home') { box.innerHTML = ''; home(); return; }
     const w = innerWidth, h = innerHeight; k = Math.min(w / 412, h / 700);
     Object.assign(app, { k, h: Math.round(h / k), top: top / k, bottom: bottom / k });

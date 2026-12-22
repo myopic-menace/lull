@@ -59,6 +59,6 @@ function nonogramView(el, app) {
     if (t) { tool = +t; app.sfx('tap'); draw(); } if (a === 'undo' && G.past.length) { G.g = G.past.pop().split(',').map(r => [...r].map(Number)); app.sfx('slip'); draw(); app.save(); }
     if (a === 'hint' && !G.done) hint(); if (a === 'pics') pictures(); if (a === 'next') { S.size = N; begin(G.name ? next() : null); app.redraw(); } if (a === 'home') app.home();
   };
-  draw(); const off = clockFor(el, app, () => G, () => !G.done && G.past.length);
+  draw(); app.guardBoard(q('.ng')); const off = clockFor(el, app, () => G, () => !G.done && G.past.length);
   return { state: () => G, stop() { off(); app.save(); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
 }

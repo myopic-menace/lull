@@ -102,7 +102,7 @@ function runnerView(el, app) {
   const draw = () => gl.render(world, cam);
   reset(); for (let i = 0; i < 40; i++) step(1 / 60);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let raf, last = 0;
-  const loop = now => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || window.TEST_STILL) return; step(dt); draw(); };
+  const loop = now => { raf = requestAnimationFrame(loop); app.guard(0, mode === 'play' && !paused ? innerHeight : 0); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || window.TEST_STILL) return; step(dt); draw(); };
   q('#gm').textContent = 'Swipe to play. Left, right, up to jump, down to slide' + (best ? `. Best ${best.toLocaleString()} m` : '');
   draw(); raf = requestAnimationFrame(loop);
   let d = null;
