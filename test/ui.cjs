@@ -92,12 +92,12 @@ const RED = c => ((c / 13) | 0) % 2;
     }),
     // leaving every game: a real tap on the button on screen, and Android's own back
     run('leave', 412, 915, async ({ p, J, open, back, swipe }) => {
-      const home = () => p.locator('#home').isVisible(), tap = async () => { const b = await p.locator('#game [aria-label="All games"]').boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }, area = () => J(() => (LullNative.area || [0, 0]).join());
+      const home = () => p.locator('#home').isVisible(), tap = async () => { const b = await p.locator('#game [aria-label="All games"]').boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }, area = () => J(() => (LullNative.area || [0, 0]).join()), becomes = v => p.waitForFunction(v => (LullNative.area || [0, 0]).join() === v, v, { timeout: 8000 }).then(() => true, () => false);
       for (const g of ['fly', 'run', 'twos', 'blocks', 'slap', 'sol', 'nono', 'sudoku', 'mines']) {
         await open(g); await p.waitForFunction(() => Lull.view); await tap(); ok(g + ': the button leaves', await home()); if (!(await home())) await J(() => { while (document.getElementById('home').hidden) Lull.back(); });
         await open(g); await p.waitForTimeout(80); const a = await area(); ok(g + ': the back swipe is free outside the board', ['twos', 'nono'].includes(g) ? /^[1-9]/.test(a) : a === '0,0'); ok(g + ': Android back leaves', await back() && await home()); ok(g + ': nothing is held back on home', await area() === '0,0');
       }
-      await open('fly'); await p.touchscreen.tap(200, 400); await tap(); ok('fly: the button leaves mid-flight', await home()); await open('run'); await p.waitForTimeout(100); await swipe(0, -70); await p.waitForTimeout(80); ok('run: swipes belong to the game while running', await area() === '0,915'); await back(); await p.waitForTimeout(80); ok('run: free again once paused', await area() === '0,0'); await tap(); ok('run: the button leaves when paused', await home());
+      await open('fly'); await p.touchscreen.tap(200, 400); await tap(); ok('fly: the button leaves mid-flight', await home()); await open('run'); await p.waitForTimeout(100); await swipe(0, -70); ok('run: swipes belong to the game while running', await becomes('0,915')); await back(); ok('run: free again once paused', await becomes('0,0')); await tap(); ok('run: the button leaves when paused', await home());
       await J(() => { Lull.data.blocks.cur = null; }); await open('blocks'); await p.click('#gc', { force: true }); await tap(); ok('blocks: the button leaves mid-game', await home());
     }),
     // every new game on the squarest phone we expect
