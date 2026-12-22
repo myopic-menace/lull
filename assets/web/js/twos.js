@@ -1,0 +1,43 @@
+// 2048. Undo reaches back twenty moves, also across a new game.
+const TWOS_COL = { 2: ['#DCE4F8', '#33406E'], 4: ['#BFEFF0', '#17404A'], 8: ['#BAF8F0', '#17404A'], 16: ['#9FE3E8', '#17404A'], 32: ['#B4C0FF', '#1F2A5C'], 64: ['#C9B6F7', '#33205C'], 128: ['#E4C0F4', '#4A2460'], 256: ['#F5B8DA', '#5A1C44'], 512: ['#FFB9B4', '#5C1F22'], 1024: ['#FFC99B', '#5C301C'], 2048: ['#FFE48F', '#4E3606'] };
+function twosView(el, app) {
+  const G = app.data.twos, r = Math.random, CELL = 86, GAP = 9;
+  if (!G.cur) { G.cur = Twos.start(r); G.past = []; }
+  const y = barTop(app) + 54, top = y + Math.max(8, (footTop(app) - y - 389 - 40) * .42);
+  el.innerHTML = `${topBar(app, [['sc', '', 'Score'], ['bs', '', 'Best'], ['tp', '', 'Top tile']])}<div class="tb" style="top:${top}px">${[...Array(16)].map((_, i) => `<i style="left:${GAP + (i % 4) * (CELL + GAP)}px;top:${GAP + (i >> 2) * (CELL + GAP)}px"></i>`).join('')}<div id="tt"></div></div><p class="tip" style="top:${top + 407}px">Swipe to slide the tiles</p>${footBar(app, [['new', 'new', 'New'], ['undo', 'undo', 'Undo']])}`;
+  const q = x => el.querySelector(x), box = q('#tt'), dom = {};
+  const pos = at => `translate(${GAP + (at % 4) * (CELL + GAP)}px,${GAP + (at >> 2) * (CELL + GAP)}px)`;
+  function tile(t, cls) { const d = document.createElement('div'), [bg, fg] = TWOS_COL[t.v] || TWOS_COL[2048]; d.className = 'tl ' + cls; d.dataset.v = t.v; d.style.transform = pos(t.at); d.innerHTML = `<b style="background:${bg};color:${fg};font-size:${[40, 40, 36, 30, 25][String(t.v).length - 1] || 22}px">${t.v}</b>`; box.append(d); return d; }
+  function draw(gone = []) {
+    const old = { ...dom }; Object.keys(dom).forEach(k => delete dom[k]);
+    G.cur.tiles.forEach(t => {
+      const d = old[t.id]; delete old[t.id];
+      if (d) d.style.transform = pos(t.at);
+      if (d && +d.dataset.v === t.v) { dom[t.id] = d; return; }
+      if (d) setTimeout(() => d.remove(), 130); // it grew: the old face slides in under the new one
+      dom[t.id] = tile(t, d ? 'pop' : t.fresh ? 'born' : '');
+    });
+    gone.forEach(g => { const d = old[g.id]; if (d) { delete old[g.id]; d.style.transform = pos(g.at); setTimeout(() => d.remove(), 130); } });
+    Object.values(old).forEach(d => d.remove());
+    G.best = Math.max(G.best, G.cur.score); q('#sc').textContent = G.cur.score.toLocaleString(); q('#bs').textContent = G.best.toLocaleString(); q('#tp').textContent = Twos.top(G.cur); q('[data-a=undo]').disabled = !G.past.length;
+    if (Twos.stuck(G.cur)) endBox(el, 'No moves left', `${G.cur.score.toLocaleString()} points`); else q('.winbox')?.remove();
+  }
+  const keep = () => { G.past.push(G.cur); if (G.past.length > 20) G.past.shift(); };
+  function go(d) {
+    const o = Twos.slide(G.cur, d); if (!o) return;
+    const was = Twos.top(G.cur), gone = o.gone; delete o.gone; keep(); G.cur = Twos.add(o, r); draw(gone); app.save();
+    app.sfx(gone.length ? 'merge' : 'slip'); if (Twos.stuck(G.cur)) { app.sfx('hit'); app.buzz('hit'); }
+    else if (was < 2048 && Twos.top(G.cur) >= 2048) { app.sfx('win'); app.buzz('win'); app.say('You made 2048! Keep going'); }
+  }
+  let s = null;
+  el.onpointerdown = e => { if (!e.target.closest('button')) s = [e.clientX, e.clientY]; };
+  el.onpointermove = e => { if (!s) return; const a = e.clientX - s[0], b = e.clientY - s[1]; if (Math.hypot(a, b) < 18) return; s = null; go(Math.abs(a) > Math.abs(b) ? (a < 0 ? 'left' : 'right') : b < 0 ? 'up' : 'down'); };
+  el.onpointerup = el.onpointercancel = () => { s = null; };
+  el.onclick = e => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'new' || a === 'again') { keep(); G.cur = Twos.start(r); draw(); app.sfx('slip'); app.save(); }
+    if (a === 'undo' && G.past.length) { G.cur = G.past.pop(); draw(); app.sfx('slip'); app.save(); }
+    if (a === 'home') app.home();
+  };
+  draw(); return { state: () => G.cur, stop() { app.save(); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
+}

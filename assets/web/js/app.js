@@ -1,14 +1,17 @@
 // Lull: what is saved, moving between screens, sheets, and the link to Android (window.LullNative).
-const GAMES = { fly: flyerView, run: runnerView, sol: solitaireView };
+const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksView, slap: ratSlapView, sol: solitaireView, nono: nonogramView, sudoku: sudokuView, mines: minesView };
 {
   const $ = i => document.getElementById(i), KEY = 'lull';
-  const data = { sound: true, buzz: true, fly: { world: 'sub', best: {} }, run: { hero: 'fox', best: 0 }, sol: { cur: null, stats: {}, opts: { draw: 1, fair: true } } };
+  const data = { sound: true, buzz: true, fly: { world: 'sub', best: {} }, run: { hero: 'fox', best: 0 }, sol: { cur: null, stats: {}, opts: { draw: 1, fair: true } },
+    twos: { cur: null, past: [], best: 0 }, blocks: { cur: null, best: 0 }, slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0 },
+    nono: { cur: null, size: 10, solved: {}, patterns: 0 }, sudoku: { cur: null, level: 'medium', stats: {} }, mines: { cur: null, level: 'medium', stats: {} } };
   try { // take what was saved, keep the shape above
     const o = JSON.parse(localStorage.getItem(KEY)) || {};
     for (const k of ['sound', 'buzz']) if (typeof o[k] === 'boolean') data[k] = o[k];
     if (FLY_WORLDS[o.fly?.world]) data.fly.world = o.fly.world; Object.assign(data.fly.best, o.fly?.best);
     if (RUNNERS[o.run?.hero]) data.run.hero = o.run.hero; data.run.best = o.run?.best || 0;
     data.sol.cur = o.sol?.cur || null; Object.assign(data.sol.stats, o.sol?.stats); Object.assign(data.sol.opts, o.sol?.opts);
+    for (const k of ['twos', 'blocks', 'slap', 'nono', 'sudoku', 'mines']) Object.assign(data[k], o[k]);
   } catch (e) { /* start fresh */ }
   let where = 'home', view = null, top = 0, bottom = 0, k = 1, sayT, onSheet = null;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* storage is full */ } };
@@ -19,16 +22,18 @@ const GAMES = { fly: flyerView, run: runnerView, sol: solitaireView };
 
   // ---- the opening screen
   function home() {
-    const s = data.sol, wins = Object.values(s.stats).reduce((a, g) => a + g.won, 0), going = s.cur && s.cur.log.length && !s.cur.done;
-    const TILES = { 'Five minutes': [['fly', FLY_WORLDS[data.fly.world], best(data.fly.best) ? `Best ${best(data.fly.best)}` : 'Three worlds to fly'], ['run', 'Rooftop Dash', data.run.best ? `Best ${data.run.best.toLocaleString()} m` : 'Run, jump and slide']],
-      'Sit down': [['sol', 'Solitaire', going ? 'Game waiting' : wins ? `${wins} won` : 'Deal a new game']] };
+    const s = data.sol, wins = Object.values(s.stats).reduce((a, g) => a + g.won, 0), count = g => Object.values(g.stats).reduce((a, l) => a + l.won, 0), pics = Object.keys(data.nono.solved).length, going = s.cur && s.cur.log.length && !s.cur.done;
+    const TILES = { 'Five minutes': [['fly', FLY_WORLDS[data.fly.world], best(data.fly.best) ? `Best ${best(data.fly.best)}` : 'Three worlds to fly'], ['run', 'Rooftop Dash', data.run.best ? `Best ${data.run.best.toLocaleString()} m` : 'Run, jump and slide'],
+        ['twos', '2048', data.twos.best ? `Best ${data.twos.best.toLocaleString()}` : 'Slide and match'], ['blocks', 'Falling Blocks', data.blocks.cur && data.blocks.cur.score ? 'Game waiting' : data.blocks.best ? `Best ${data.blocks.best.toLocaleString()}` : 'Fill the rows'], ['slap', 'Rat Slap', 'Against Bolt, or two on one phone']],
+      'Sit down': [['sol', 'Solitaire', going ? 'Game waiting' : wins ? `${wins} won` : 'Deal a new game'], ['nono', 'Nonogram', pics ? `${pics} of ${Pictures.LIST.length} pictures` : 'Uncover a picture'],
+        ['sudoku', 'Sudoku', data.sudoku.cur && !data.sudoku.cur.done && data.sudoku.cur.past.length ? 'Game waiting' : count(data.sudoku) ? `${count(data.sudoku)} solved` : 'Four levels'], ['mines', 'Minesweeper', data.mines.cur?.mines && !data.mines.cur.won && data.mines.cur.hit < 0 ? 'Game waiting' : count(data.mines) ? `${count(data.mines)} cleared` : 'Never a guess']] };
     $('home').innerHTML = `<svg class="bd" viewBox="0 0 412 470" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${nightFair()}</svg><div class="hb" style="padding-top:${Math.max(top, 24) + 18}px;padding-bottom:${bottom + 28}px"><header><h1 class="h1">Lull</h1><button id="gear" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5"/></svg></button></header>
       ${Object.entries(TILES).map(([t, l]) => `<h2 class="h2">${t}</h2><div class="g2">${l.map((g, i) => `<button data-g="${g[0]}" class="gt glass"><span class="gp">${scene(g[0], { fly: data.fly.world, hero: data.run.hero }, i === l.length - 1 && i % 2 === 0)}</span><b>${g[1]}</b><small>${g[2]}</small></button>`).join('')}</div>`).join('')}</div>`;
   }
   $('home').onclick = e => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) { sfx('tap'); open(g); } if (e.target.closest('#gear')) settings(); };
   function settings() {
     const row = (n, t, d) => `<button class="line" role="switch" data-o="${n}" aria-checked="${data[n]}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
-    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, wings and footsteps')}${row('buzz', 'Vibration', 'When you crash or win')}<p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } });
+    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, tiles, wings and footsteps')}${row('buzz', 'Vibration', 'When you crash or win')}<p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } });
   }
 
   // ---- sheets
@@ -41,7 +46,7 @@ const GAMES = { fly: flyerView, run: runnerView, sol: solitaireView };
   function show(g) {
     view?.stop(); view = null; where = g;
     const box = $('game'); box.hidden = g === 'home'; $('home').hidden = g !== 'home';
-    window.LullNative?.play?.(g === 'fly' || g === 'run');
+    window.LullNative?.play?.(['fly', 'run', 'twos', 'blocks', 'nono'].includes(g));
     if (g === 'home') { box.innerHTML = ''; home(); return; }
     const w = innerWidth, h = innerHeight; k = Math.min(w / 412, h / 700);
     Object.assign(app, { k, h: Math.round(h / k), top: top / k, bottom: bottom / k });
