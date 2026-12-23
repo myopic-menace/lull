@@ -29,6 +29,19 @@ function runnerView(el, app) {
   const lin = c => new T.Color(c).convertSRGBToLinear(), mats = {}, M = (c, e) => mats[c + (e || '')] = mats[c + (e || '')] || bend(new T.MeshPhongMaterial({ color: lin(c), flatShading: true, specular: 0, emissive: lin(e ? c : 0), emissiveIntensity: e || 0 }));
   const geo = {}, B = (w, h, d) => geo['b' + [w, h, d]] = geo['b' + [w, h, d]] || new T.BoxGeometry(w, h, d), C = (a, b, h, n) => geo['c' + [a, b, h, n]] = geo['c' + [a, b, h, n]] || new T.CylinderGeometry(a, b, h, n || 8);
   const put = (g, ge, m, X, y, z, rx, ry, rz) => { const o = new T.Mesh(ge, m); o.position.set(X, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
+  // The still pieces of a thing are joined into one mesh, with each piece's colour and glow kept in its corners: the phone gets a few dozen things to draw a frame, not hundreds.
+  const joined = bend(new T.MeshPhongMaterial({ vertexColors: true, flatShading: true, specular: 0 })), bent = joined.onBeforeCompile;
+  joined.onBeforeCompile = s => { bent(s); s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float glow; varying float vGlow;\nvoid main() { vGlow = glow;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nvoid main() {').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vGlow;'); };
+  let joins = 0;
+  const join = (g, name) => { // name: things of the same name look the same and share one shape
+    const l = g.children.filter(o => o.isMesh), key = 'j' + (name || joins++); g.remove(...l);
+    if (!geo[key]) {
+      const at = [], col = [], glow = [], idx = [], v = new T.Vector3();
+      for (const o of l) { const p = o.geometry.attributes.position, n = at.length / 3, { color: c, emissiveIntensity: e } = o.material; o.updateMatrix(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); at.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); glow.push(e); } for (const i of o.geometry.index.array) idx.push(n + i); }
+      const a = geo[key] = new T.BufferGeometry(); a.setAttribute('position', new T.Float32BufferAttribute(at, 3)); a.setAttribute('color', new T.Float32BufferAttribute(col, 3)); a.setAttribute('glow', new T.Float32BufferAttribute(glow, 1)); a.setIndex(idx);
+    }
+    g.add(new T.Mesh(geo[key], joined)); return g;
+  };
   const LANE = 1.700, LEN = 14, N = 8, r = Solitaire.random(4);
   const TALL = 1.6, FAR = 15, RAMP = 3.4; // a raised roof: how high, how long, and the ramp in front of it
   const HOLE = 3.6; // how wide a gap between two roofs is
@@ -39,7 +52,7 @@ function runnerView(el, app) {
     const part = (LEN - HOLE) / 2; for (const e of [-1, 1]) { const at = e * (HOLE + part) / 2; put(split, B(5.800, 5, part), M(0x4A4480), 0, -2.5, at); put(split, B(5.900, .14, .28), M(0xFFD98A, .9), 0, .03, e * (HOLE / 2 + .14)); for (const k of [-.5, .5]) put(split, B(.08, .05, 1.500), M(0xBAF8F0, .7), k * LANE, .03, at); for (const s of [-1, 1]) { put(split, B(.35, .5, part), M(0x35306A), s * 3.050, .25, at); put(split, B(.12, .1, part), M(s > 0 ? 0xE48BE0 : 0x8FA6FF, .9), s * 3.050, .54, at); } }
     put(split, B(9, .2, HOLE + 2), M(0x0B0922), 0, -5, 0);
     for (const s of [-1, 1]) { const h = 5 + r() * 9; put(g, B(4, h, 8), M(0x2C2760), s * 7.200, h / 2 - 3, 0); for (let a = 0; a < h - 3; a += 1.300) for (let b = -3; b <= 3; b += 1.500) if (r() < .5) put(g, B(.06, .7, .7), M([0xFFD98A, 0xFFB08A, 0xA8D8FF][(r() * 3) | 0], .85), s * 5.180, a - 1, b); if ((i + (s > 0)) % 3 === 0) { put(g, B(.14, 2.600, 1.700), M(s > 0 ? 0xFF7FB5 : 0x7FE8E0, .9), s * 4.900, 3.100, 2); } if ((i + (s > 0)) % 3 === 1) { for (const [a, b] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) put(g, C(.05, .05, 1.200, 5), M(0x1E1A48), s * 4.100 + a, .7, b - 4); put(g, C(.75, .75, 1.300, 10), M(0x7A5A78), s * 4.100, 1.900, -4); put(g, C(0, .85, .6, 10), M(0x513F68), s * 4.100, 2.850, -4); } }
-    return g;
+    join(full, 'full'); join(split, 'split'); return join(g);
   }
   const chunks = [...Array(N)].map((_, i) => { const g = chunk(i); g.position.z = 6 - i * LEN; world.add(g); return g; });
   // things on the path: low (jump), high (slide), wall (go round), coin
@@ -55,7 +68,8 @@ function runnerView(el, app) {
     shield() { const g = new T.Group(), c = g.spin = new T.Group(); c.position.y = 1; put(c, C(.42, .42, .1, 6), M(0x4F8FE0, .4), 0, 0, 0, Math.PI / 2); put(c, C(.27, .27, .14, 6), M(0xBAF8F0, .7), 0, 0, 0, Math.PI / 2); g.add(c); return g; }
   };
   const pool = { low: [], high: [], wall: [], coin: [], magnet: [], shield: [], roof: [] }; let things = [];
-  const spawn = (k, lane, z, y) => { const o = pool[k].pop() || (o => (world.add(o), o))(make[k]()); o.visible = true; o.position.set(lane * LANE, y || 0, z); things.push({ k, lane, o }); };
+  const build = k => { const g = make[k](); if (k === 'magnet' || k === 'shield') join(g.spin, k); else if (k !== 'coin') join(g, k); world.add(g); return g; };
+  const spawn = (k, lane, z, y) => { const o = pool[k].pop() || build(k); o.visible = true; o.position.set(lane * LANE, y || 0, z); things.push({ k, lane, o }); };
   const drop = a => { a.o.visible = false; pool[a.k].push(a.o); };
   // the runner, facing away
   const me = new T.Group(), body = new T.Group(); me.add(body); world.add(me);
@@ -67,10 +81,11 @@ function runnerView(el, app) {
     if (save.hero === 'fox') { put(body, B(.54, .46, .46), M(F[0]), 0, 1.480, 0); put(body, B(.3, .2, .24), M(F[1]), 0, 1.390, -.3); for (const s of [-1, 1]) { put(body, C(0, .13, .3, 4), M(F[0]), s * .18, 1.840, 0, 0, Math.PI / 4); put(body, C(0, .07, .16, 4), M(F[2]), s * .18, 1.900, .02, 0, Math.PI / 4); } tail = new T.Group(); tail.position.set(0, .8, .18); put(tail, B(.24, .24, .5), M(F[0]), 0, .1, .25, -.4); put(tail, B(.3, .3, .3), M(F[0]), 0, .3, .52, -.6); put(tail, C(0, .19, .34, 5), M(F[1]), 0, .48, .74, .9); body.add(tail); put(body, B(.6, .14, .4), M(0x5FD0C5), 0, 1.200, 0); put(body, B(.16, .36, .06), M(0x5FD0C5), .16, 1.060, .22, .3); }
     if (save.hero === 'robot') { put(body, B(.6, .44, .46), M(F[0]), 0, 1.480, 0); put(body, B(.44, .2, .04), M(F[1], .8), 0, 1.500, .24); put(body, C(.025, .025, .28, 5), M(F[2]), 0, 1.830, 0); put(body, geo.ball = geo.ball || new T.SphereGeometry(.08, 8, 6), M(0xFF8FB0, .8), 0, 2, 0); put(body, C(.14, .14, .06, 12), M(F[1], .8), 0, .95, .2, Math.PI / 2); for (const s of [-1, 1]) put(body, C(.09, .09, .08, 8), M(F[2]), s * .33, 1.480, 0, 0, 0, Math.PI / 2); }
   }
+  [body, tail, ...leg, ...arm].forEach(g => g && join(g));
   const blob = new T.Mesh(new T.CircleGeometry(.5, 20), bend(new T.MeshBasicMaterial({ color: 0x0A0820, transparent: true, opacity: .34, depthWrite: false }))); blob.rotation.x = -Math.PI / 2; blob.position.y = .09; world.add(blob);
   const dome = new T.Mesh(new T.IcosahedronGeometry(1.15, 1), new T.MeshBasicMaterial({ color: 0x9FF5EA, transparent: true, opacity: .2, depthWrite: false })); dome.position.y = 1; dome.visible = false; me.add(dome);
   // Where your best run ended: a band of gold across the roofs.
-  const line = new T.Group(); put(line, B(5.700, .05, .34), M(0xFFE27A, .9), 0, .05, 0); for (const s of [-1, 1]) { put(line, B(.1, 2.600, .1), M(0xFFE27A, .9), s * 2.950, 1.300, 0); put(line, B(.7, .42, .05), M(0xFFE27A, .9), s * 2.600, 2.350, 0); } line.visible = false; world.add(line);
+  const line = new T.Group(); put(line, B(5.700, .05, .34), M(0xFFE27A, .9), 0, .05, 0); for (const s of [-1, 1]) { put(line, B(.1, 2.600, .1), M(0xFFE27A, .9), s * 2.950, 1.300, 0); put(line, B(.7, .42, .05), M(0xFFE27A, .9), s * 2.600, 2.350, 0); } join(line).visible = false; world.add(line);
   let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, climb = 0, floor = 0, came = 0, shown = '', mark = null, fallen = false, lift = 1, R;
   function reset() { things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = 0; fallen = false; guarded = false; gift = 160; rush = 600; climb = 380 + Math.random() * 160; floor = came = 0; R = { jumps: 0, slides: 0, gaps: 0, powers: 0, roofs: 0 }; mark = null; line.visible = line.done = false; q('#gs').classList.remove('best'); if (mode === 'play' && best > 60) mark = best; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
   const hole = (c, on) => { c.full.visible = !on; c.split.visible = on; c.done = false; };
@@ -103,7 +118,7 @@ function runnerView(el, app) {
   }
   const act = { left() { lane = Math.max(-1, lane - 1); app.sfx('lane'); }, right() { lane = Math.min(1, lane + 1); app.sfx('lane'); }, up() { if (y < floor + .05) { vy = 8.600; slide = 0; R.jumps++; app.sfx('jump'); } }, down() { if (slide <= 0) R.slides++; slide = .62; app.sfx('slide'); if (y > floor) vy = -13; } };
   function start() { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = true; }
-  function input(a) { if (paused) { paused = false; q('#gc').hidden = true; } if (mode === 'over') { if (t - dead > .5) start(); return; } if (mode === 'demo') start(); act[a](); }
+  function input(a) { run(); if (paused) { paused = false; q('#gc').hidden = true; } if (mode === 'over') { if (t - dead > .5) start(); return; } if (mode === 'demo') start(); act[a](); }
   // Counts the run and keeps a new best, also when you leave in the middle of one.
   function count() { const m = Math.floor(dist), top = m > best; if (top) best = save.best = m; save.runs++; save.metres += m; save.gems += coins; app.save(); return top; }
     // How high the ground is under a place in the lanes, from the raised roofs.
@@ -164,15 +179,16 @@ function runnerView(el, app) {
   const draw = () => gl.render(world, cam);
   reset(); for (let i = 0; i < 40; i++) step(1 / 60);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let raf, last = 0;
-  const loop = now => { raf = requestAnimationFrame(loop); app.guard(0, mode === 'play' && !paused ? innerHeight : 0); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || (mode === 'over' && t - dead > 2.500) || window.TEST_STILL) return; step(dt); draw(); }; // a run that is over holds still, and rests the phone
+  const loop = now => { raf = 0; app.guard(0, mode === 'play' && !paused ? innerHeight : 0); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || (mode === 'over' && t - dead > 2.500)) return; raf = requestAnimationFrame(loop); if (window.TEST_STILL) return; step(dt); draw(); }; // a run that is over holds still, and rests the phone
+  const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
   q('#gm').textContent = 'Swipe to play. Left, right, up to jump, down to slide' + (best ? `. Best ${best.toLocaleString()} m` : '');
-  goal(); draw(); raf = requestAnimationFrame(loop);
+  goal(); draw(); run();
   let d = null;
-  el.onpointerdown = e => { if (e.target.closest('button')) return; d = [e.clientX, e.clientY]; if (mode === 'over') input('up'); else if (paused) { d = null; paused = false; q('#gc').hidden = true; } };
+  el.onpointerdown = e => { if (e.target.closest('button')) return; d = [e.clientX, e.clientY]; if (mode === 'over') input('up'); else if (paused) { d = null; paused = false; q('#gc').hidden = true; run(); } };
   el.onpointermove = e => { if (!d) return; const a = e.clientX - d[0], b = e.clientY - d[1]; if (Math.hypot(a, b) < 16) return; d = null; input(Math.abs(a) > Math.abs(b) ? (a < 0 ? 'left' : 'right') : b < 0 ? 'up' : 'down'); };
   el.onpointerup = el.onpointercancel = () => { d = null; };
   el.onclick = e => { const h = e.target.closest('[data-h]')?.dataset.h; if (h && h !== save.hero) { save.hero = h; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]')) app.home(); };
   const pause = () => { if (mode !== 'play' || paused) return false; paused = true; q('#gt').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { const a = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code]; if (a && !e.target.closest('textarea')) { e.preventDefault(); input(a); } }; addEventListener('keydown', key);
-  return { pause, think: brain, state: () => ({ mode, paused, lane, dist, y, things, coins, pull, guarded, floor, gaps: chunks.filter(c => c.split.visible).map(c => c.position.z), R }), advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); }, stop() { if (mode === 'play') count(); mode = 'left'; dome.geometry.dispose(); dome.material.dispose(); cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; Object.values(geo).forEach(g => g.dispose()); Object.values(mats).forEach(m => m.dispose()); world.background.dispose(); } };
+  return { pause, think: brain, state: () => ({ mode, paused, lane, dist, y, things, coins, pull, guarded, floor, gaps: chunks.filter(c => c.split.visible).map(c => c.position.z), R }), advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); }, stop() { if (mode === 'play') count(); mode = 'left'; dome.geometry.dispose(); dome.material.dispose(); cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; Object.values(geo).forEach(g => g.dispose()); Object.values(mats).forEach(m => m.dispose()); joined.dispose(); world.background.dispose(); } };
 }
