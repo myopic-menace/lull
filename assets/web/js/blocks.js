@@ -6,7 +6,7 @@ function blocksView(el, app) {
   const G = app.data.blocks, y0 = Math.max(app.top, 20) + 2, padH = 84, padB = app.bottom + 18, Y = y0 + 116;
   const C = Math.min(34, Math.floor((app.h - Y - padB - padH - 14) / 20)), X = (412 - C * 10) / 2, Q = 2;
   const begin = () => Blocks.game(Math.random, null, { mode: G.mode, start: G.start }), clock = s => mmss(Math.floor(s));
-  let g = G.cur && !G.cur.over ? Blocks.game(Math.random, G.cur) : begin(), paused = true, raf, last = 0, soft = false, flash = null, word = null;
+  let g = G.cur && !G.cur.over ? Blocks.game(Math.random, G.cur) : begin(), paused = true, raf, last = 0, soft = false, flash = null, word = null, seen = [];
   const M = g.mode, RACE = M === 'sprint' || M === 'dig', TIMED = RACE || M === 'rush'; // a race is about the best time
   el.innerHTML = `${nightSky(app.h)}${topBar(app, M === 'sprint' ? [['tm', '', 'Time'], ['ln', '', 'Lines to go'], ['bs', '', 'Best']] : M === 'dig' ? [['tm', '', 'Time'], ['dg', '', 'Rubble left'], ['bs', '', 'Best']] : M === 'rush' ? [['tm', '', 'Time left'], ['sc', '', 'Score'], ['bs', '', 'Best']] : M === 'calm' ? [['sc', '', 'Score'], ['ln', '', 'Lines'], ['bs', '', 'Most lines']] : [['sc', '', 'Score'], ['ln', '', 'Lines'], ['lv', '', 'Level']])}
     <button class="hold" data-a="hold" style="top:${y0 + 50}px"><span>Hold</span><canvas id="hc" width="120" height="80"></canvas></button><div class="next" style="top:${y0 + 50}px"><span>Next</span><canvas id="nc" width="360" height="80"></canvas></div>
@@ -28,7 +28,7 @@ function blocksView(el, app) {
     if (flash) { x.fillStyle = `rgba(255,255,255,${flash.t * 2.500})`; flash.rows.forEach(r => x.fillRect(0, (r - 2) * C, C * 10, C)); }
     if (word) { x.save(); x.globalAlpha = Math.min(1, word.t * 2.5); x.fillStyle = '#FFF'; x.shadowColor = '#04091A'; x.shadowBlur = 14; x.font = `500 ${C * .95}px Jost`; x.textAlign = 'center'; x.fillText(word.s, C * 5, C * (word.y - (1.1 - word.t) * 1.4)); x.restore(); }
   }
-  let shown = '', still = false;
+  let shown = '';
   function hud() {
     const n = [g.score, g.held, g.queue.slice(0, 3), g.lines, TIMED ? Math.floor(g.time) : 0].join(); if (n === shown) return; shown = n;
     const put = (k, v) => { const d = q('#' + k); if (d) d.textContent = v; };
@@ -42,14 +42,21 @@ function blocksView(el, app) {
   }
   const old = () => [M === 'rush' ? G.rush : G.best, RACE ? G[M] : 0]; let [was, wasTime] = old(), late = 0;
   function landed(r) {
-    if (!r) return; G.lines += r.length; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place'); still = false;
+    if (!r) return; G.lines += r.length; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place');
     if (r.length) { flash = { rows: r, t: .22 }; app.buzz('tap'); }
     if (g.over) { paused = true; soft = false; late = performance.now(); G.games++; app.sfx(g.won ? 'win' : 'hit'); app.buzz(g.won ? 'win' : 'hit'); if (g.won && RACE) G[M] = Math.min(G[M] || 1e9, g.time); store(); card(); }
   }
-  const loop = now => { raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; if (flash && (flash.t -= dt) <= 0) flash = null; if (word && (word.t -= dt) <= 0) word = null; if (!paused) landed(g.tick(dt, soft)); if (paused && !flash && !word) { if (still) return; still = true; } else still = false; draw(); hud(); }; // nothing moves while paused, so nothing is drawn
+  // The board is drawn only when it looks different: the rules make a new piece or a new grid for every change. While paused the loop rests.
+  const loop = now => {
+    raf = 0; const dt = Math.min(.05, (now - (last || now)) / 1000), fading = flash || word; last = now; if (flash && (flash.t -= dt) <= 0) flash = null; if (word && (word.t -= dt) <= 0) word = null;
+    if (!paused) landed(g.tick(dt, soft)); const look = [g.p, g.grid, g.over];
+    if (fading || flash || word || look.some((v, i) => v !== seen[i])) { seen = look; draw(); } hud();
+    if (!paused || flash || word) raf = requestAnimationFrame(loop);
+  };
+  const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
   const act = { left: () => g.shift(-1) && app.sfx('slip'), right: () => g.shift(1) && app.sfx('slip'), turn: () => g.turn(1) && app.sfx('turn'), back: () => g.turn(-1) && app.sfx('turn'), drop: () => landed(g.drop()), down: () => { soft = true; } };
-  const fresh = () => { [was, wasTime] = old(); g = begin(); shown = ''; paused = false; q('#gc').hidden = true; };
-  function wake() { if (!paused) return false; if (g.over) { if (performance.now() - late > 500) fresh(); return true; } paused = false; q('#gc').hidden = true; return true; }
+  const fresh = () => { [was, wasTime] = old(); g = begin(); shown = ''; paused = false; q('#gc').hidden = true; run(); };
+  function wake() { if (!paused) return false; if (g.over) { if (performance.now() - late > 500) fresh(); return true; } paused = false; q('#gc').hidden = true; run(); return true; }
   function pause() { if (paused) return false; paused = true; soft = false; letGo(); store(); card(); return true; }
   // Two thumbs can be down at once: remember which button each finger holds.
   const held = {}; let rep, repBy = null; const letGo = () => { clearTimeout(rep); clearInterval(rep); repBy = null; };
@@ -69,6 +76,6 @@ function blocksView(el, app) {
       if (e.target.closest('[data-n]')) { app.closeSheet(); store(); g.over = true; app.redraw(); }
     });
   }
-  draw(); hud(); card(); raf = requestAnimationFrame(loop);
+  draw(); hud(); card(); run();
   return { state: () => Object.assign(g, { paused }), pause, stop() { store(); cancelAnimationFrame(raf); letGo(); el.onpointerdown = el.onpointerup = el.onpointercancel = el.onclick = null; } };
 }
