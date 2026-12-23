@@ -10,15 +10,16 @@
   // When a turn doesn't fit, try these small shifts [x, y] in order.
   const KICK = { '01': [[-1, 0], [-1, -1], [0, 2], [-1, 2]], '10': [[1, 0], [1, 1], [0, -2], [1, -2]], '12': [[1, 0], [1, 1], [0, -2], [1, -2]], '21': [[-1, 0], [-1, -1], [0, 2], [-1, 2]], '23': [[1, 0], [1, -1], [0, 2], [1, 2]], '32': [[-1, 0], [-1, 1], [0, -2], [-1, -2]], '30': [[-1, 0], [-1, 1], [0, -2], [-1, -2]], '03': [[1, 0], [1, -1], [0, 2], [1, 2]] };
   const KICK_I = { '01': [[-2, 0], [1, 0], [-2, 1], [1, -2]], '10': [[2, 0], [-1, 0], [2, -1], [-1, 2]], '12': [[-1, 0], [2, 0], [-1, -2], [2, 1]], '21': [[1, 0], [-2, 0], [1, 2], [-2, -1]], '23': [[2, 0], [-1, 0], [2, -1], [-1, 2]], '32': [[-2, 0], [1, 0], [-2, 1], [1, -2]], '30': [[1, 0], [-2, 0], [1, 2], [-2, -1]], '03': [[-1, 0], [2, 0], [-1, -2], [2, 1]] };
-  function game(rnd, saved) { // saved: a game as JSON kept it, to go on with
-    const g = { grid: Array.from({ length: H }, () => Array(W).fill('')), queue: [], held: '', canHold: true, score: 0, lines: 0, level: 1, over: false, fall: 0, rest: 0, nudges: 0, p: null };
+  // mode: classic gets faster; sprint is forty lines against the clock; calm keeps one slow pace and never ends.
+  function game(rnd, saved, { mode = 'classic', start = 1 } = {}) { // saved: a game as JSON kept it, to go on with
+    const g = { mode, start, time: 0, combo: 0, four: false, note: '', won: false, grid: Array.from({ length: H }, () => Array(W).fill('')), queue: [], held: '', canHold: true, score: 0, lines: 0, level: mode === 'classic' ? start : mode === 'sprint' ? 3 : 1, over: false, fall: 0, rest: 0, nudges: 0, p: null };
     const cells = (p = g.p) => SHAPES[p.k].turns[p.r].map(([x, y]) => [p.x + x, p.y + y]);
     const fits = p => cells(p).every(([x, y]) => x >= 0 && x < W && y < H && (y < 0 || !g.grid[y][x]));
     function refill() { while (g.queue.length < 7) { const b = Object.keys(SHAPES); for (let i = 6; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [b[i], b[j]] = [b[j], b[i]]; } g.queue.push(...b); } }
     function spawn(k) {
       refill(); if (!k) { k = g.queue.shift(); refill(); }
       g.p = { k, r: 0, x: ((W - SHAPES[k].n) / 2) | 0, y: k === 'I' ? 0 : 1 }; g.fall = g.rest = g.nudges = 0;
-      if (!fits(g.p)) { g.p.y--; if (!fits(g.p)) g.over = true; }
+      if (!fits(g.p)) { g.p.y--; if (!fits(g.p)) { if (g.mode !== 'calm') g.over = true; else { g.grid = [...Array.from({ length: 10 }, () => Array(W).fill('')), ...g.grid.slice(0, H - 10)]; g.note = 'Room to breathe'; } } }
     }
     const nudge = () => { if (g.nudges++ < 15) g.rest = 0; }; // moving buys a moment, but not for ever
     function shift(dx) { if (g.over) return false; const p = { ...g.p, x: g.p.x + dx }; if (!fits(p)) return false; g.p = p; nudge(); return true; }
@@ -33,7 +34,11 @@
       cells().forEach(([x, y]) => { if (y >= 0) g.grid[y][x] = g.p.k; });
       const full = g.grid.map((r, i) => r.every(Boolean) ? i : -1).filter(i => i >= 0);
       g.grid = [...full.map(() => Array(W).fill('')), ...g.grid.filter((r, i) => !full.includes(i))];
-      g.score += [0, 100, 300, 500, 800][full.length] * g.level; g.lines += full.length; g.level = 1 + Math.floor(g.lines / 10); g.canHold = true;
+      const n = full.length, four = n === 4, clean = n && g.grid.every(r => !r.some(Boolean)); g.combo = n ? g.combo + 1 : 0;
+      g.score += Math.round(([0, 100, 300, 500, 800][n] * (four && g.four ? 1.5 : 1) + (g.combo > 1 ? 50 * (g.combo - 1) : 0) + (clean ? 1000 : 0)) * g.level);
+      g.note = clean ? 'All clear' : four ? (g.four ? 'Four again' : 'Four at once') : g.combo > 1 ? `${g.combo} in a row` : ''; if (n) g.four = four;
+      g.lines += n; if (g.mode === 'classic') g.level = Math.max(g.start, 1 + Math.floor(g.lines / 10)); g.canHold = true;
+      if (g.mode === 'sprint' && g.lines >= 40) { g.over = g.won = true; return full; }
       spawn(); return full;
     }
     const ghost = () => { const p = { ...g.p }; while (fits({ ...p, y: p.y + 1 })) p.y++; return p; };
@@ -43,7 +48,7 @@
     // Call every frame. Returns the rows cleared, or null while the piece is still falling.
     function tick(dt, soft) {
       if (g.over) return null;
-      g.fall += dt; const step = soft ? Math.min(.04, pace()) : pace();
+      g.time += dt; g.fall += dt; const step = soft ? Math.min(.04, pace()) : pace();
       while (g.fall >= step) { g.fall -= step; if (!down(soft)) { g.fall = 0; break; } }
       if (!fits({ ...g.p, y: g.p.y + 1 })) { g.rest += dt; if (g.rest >= .5) return lock(); }
       return null;

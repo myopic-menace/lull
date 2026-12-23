@@ -2,9 +2,10 @@
 // Slap on doubles and sandwiches. A wrong slap puts your top card under the pile. No cards left? You can still slap back in.
 (function (root) {
   const rank = c => c % 13, CHANCES = { 0: 4, 10: 1, 11: 2, 12: 3 };
-  function deal(rnd) {
+  // extra: more things worth a slap, chosen by the players: { ends, ten, marry }.
+  function deal(rnd, extra = {}) {
     const d = [...Array(52).keys()]; for (let i = 51; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [d[i], d[j]] = [d[j], d[i]]; }
-    return { hands: [d.slice(0, 26), d.slice(26)], pile: [], burnt: 0, turn: 0, chances: 0, owner: -1, due: -1, winner: -1 };
+    return { hands: [d.slice(0, 26), d.slice(26)], pile: [], burnt: 0, turn: 0, chances: 0, owner: -1, due: -1, winner: -1, extra: { ...extra } };
   }
   const copy = s => ({ ...s, hands: s.hands.map(h => h.slice()), pile: s.pile.slice() });
   // Burnt cards sit under the pile (at its start) and never count for a slap.
@@ -12,6 +13,10 @@
     const p = s.pile.slice(s.burnt), n = p.length;
     if (n > 1 && rank(p[n - 1]) === rank(p[n - 2])) return 'double';
     if (n > 2 && rank(p[n - 1]) === rank(p[n - 3])) return 'sandwich';
+    const x = s.extra || {}, a = n > 1 ? rank(p[n - 1]) : 0, b = n > 1 ? rank(p[n - 2]) : 0;
+    if (x.ends && n > 3 && rank(p[0]) === a) return 'top and bottom';
+    if (x.ten && n > 1 && a < 9 && b < 9 && a + b === 8) return 'ten'; // an ace is 1
+    if (x.marry && n > 1 && a + b === 23) return 'marriage';
     return '';
   }
   const canPlay = (s, who) => s.winner < 0 && s.due < 0 && s.turn === who && s.hands[who].length > 0;

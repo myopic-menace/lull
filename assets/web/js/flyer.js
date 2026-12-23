@@ -1,9 +1,10 @@
 // One-tap flyer in three worlds. The screen is 412 wide and app.h tall.
 const FLY_WORLDS = { firefly: 'Lantern Night', plane: 'Paper Plane', sub: 'Deep Down' };
+const FLY_MEDALS = [[10, '#C98A5B', 'Bronze'], [25, '#C9D3EA', 'Silver'], [50, '#FFD35C', 'Gold'], [100, '#8FF0E4', 'Starlight']];
 function flyerView(el, app) {
   const save = app.data.fly;
-  el.innerHTML = `<canvas class="full"></canvas><div class="gtop"><button data-a="home" aria-label="All games"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="gs">0</b><i></i></div>
-    <div class="gcard glass" id="gc"><p class="h2" id="gn">${FLY_WORLDS[save.world]}</p><p id="gm"></p><div class="pick" id="gp">${Object.keys(FLY_WORLDS).map(k => `<button data-w="${k}" aria-label="${FLY_WORLDS[k]}" aria-pressed="${k === save.world}">${scene('fly', { fly: k })}</button>`).join('')}</div></div>`;
+  el.innerHTML = `<canvas class="full"></canvas><div class="gtop"><button data-a="home" aria-label="All games"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="gs">0</b><span class="coin" id="gx">0</span></div>
+    <div class="gcard glass" id="gc"><p class="h2" id="gn">${FLY_WORLDS[save.world]}</p><p id="gm"></p><div class="medals" id="gd"></div><div class="pick" id="gp">${Object.keys(FLY_WORLDS).map(k => `<button data-w="${k}" aria-label="${FLY_WORLDS[k]}" aria-pressed="${k === save.world}">${scene('fly', { fly: k })}</button>`).join('')}</div></div>`;
   const cv = el.querySelector('canvas'), x = cv.getContext('2d'), Q = Math.max(1, Math.min(2.500, app.k * (devicePixelRatio || 1))), W = 412, H = app.h, low = H - 915, GW = 66;
   cv.width = W * Q; cv.height = H * Q;
   const rnd = Solitaire.random(5), kind = save.world, TAU = Math.PI * 2;
@@ -47,6 +48,13 @@ function flyerView(el, app) {
     sub: () => { const rock = up => sheet(GW + 28, TH, g => { const y0 = up ? TH : 0, d = up ? -1 : 1; const s = g.createLinearGradient(14, 0, 14 + GW, 0); s.addColorStop(0, '#8C6A9E'); s.addColorStop(.5, '#5F4A83'); s.addColorStop(1, '#3B3162'); g.fillStyle = s; g.beginPath(); g.moveTo(22, y0); g.quadraticCurveTo(47, y0 + d * 5, 72, y0); let y = 0, k = 0; while (y < TH) { y += 34; g.quadraticCurveTo(k % 2 ? 84 : 76, y0 + d * (y - 17), k % 2 ? 78 : 81, y0 + d * y); k++; } g.lineTo(14, y0 + d * TH); while (y > 0) { y -= 34; g.quadraticCurveTo(k % 2 ? 11 : 18, y0 + d * (y + 17), k % 2 ? 16 : 13, y0 + d * Math.max(4, y)); k++; } g.fill(); for (let i = 0; i < 26; i++) { g.fillStyle = ['rgba(255,170,190,.9)', 'rgba(255,214,150,.9)', 'rgba(160,240,225,.8)', 'rgba(30,20,60,.35)'][i % 4]; g.beginPath(); g.arc(22 + rnd() * 50, y0 + d * (14 + rnd() * (TH - 30)), 2 + rnd() * 5, 0, TAU); g.fill(); } g.lineCap = 'round'; for (let i = 0; i < 5; i++) { g.strokeStyle = i % 2 ? '#FF9FB6' : '#FFC98F'; g.lineWidth = 6; const X = 25 + i * 11; g.beginPath(); g.moveTo(X, y0 + d * 26); g.lineTo(X + (i % 2 ? 3 : -3), y0 + d * (6 + (i % 3) * 3)); g.stroke(); } }); return [rock(true), rock(false)]; }
   }[kind]();
   const halo = glow(60, kind === 'firefly' ? 'rgba(255,236,150,.75)' : kind === 'sub' ? 'rgba(255,240,180,.4)' : 'rgba(255,255,255,0)');
+  // What there is to catch: a spark, a gold star or a pearl.
+  const orb = sheet(48, 48, g => {
+    const c = { firefly: ['#FFF6B8', '#FFD24D', 'rgba(255,220,110,.6)'], plane: ['#FFF3B0', '#FFC23D', 'rgba(255,255,255,.75)'], sub: ['#FFFFFF', '#FFC9DC', 'rgba(255,240,250,.55)'] }[kind];
+    g.drawImage(glow(24, c[2]), 0, 0, 48, 48); const s = g.createRadialGradient(20, 19, 1, 24, 24, 12); s.addColorStop(0, c[0]); s.addColorStop(1, c[1]); g.fillStyle = s; g.beginPath();
+    if (kind === 'sub') g.arc(24, 24, 10, 0, TAU); else { const p = kind === 'plane' ? 5 : 4, r2 = kind === 'plane' ? 6.2 : 4.4; for (let i = 0; i < p * 2; i++) { const a = i * Math.PI / p - Math.PI / 2, r = i % 2 ? r2 : 13; g.lineTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r); } g.closePath(); } g.fill();
+    if (kind === 'sub') { g.fillStyle = '#fff'; g.beginPath(); g.arc(20.5, 20, 2.6, 0, TAU); g.fill(); }
+  });
   function hero(t, y, a, flap) {
     x.save(); x.translate(110, y);
     if (kind === 'firefly') x.drawImage(halo, -72, -58, 120, 120);
@@ -69,17 +77,27 @@ function flyerView(el, app) {
     x.restore();
   }
   // ---- play
-  let mode = 'demo', y, v, gates, score, best = save.best[kind] || 0, paused = false, dist = 0, bits = [], t = 0, dead = 0, flap = 0, shake = 0;
+  let mode = 'demo', y, v, gates, score, best = save.best[kind] || 0, paused = false, dist = 0, bits = [], t = 0, dead = 0, flap = 0, shake = 0, orbs = [], got = 0, bubble = false, safe = 0; // orbs: things to catch. Five make a bubble that saves you once.
   const q = s => el.querySelector(s);
   const gap = () => Math.max(178, 232 - score * 2);
-  function reset() { y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
-  function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(H - 225, last.y + (Math.random() - .5) * 380)) : 420; gates.push({ X, y: m, g, done: false }); }
+  const medals = () => { q('#gd').innerHTML = FLY_MEDALS.map(([n, c, name]) => `<span class="${best >= n ? 'on' : ''}" style="--m:${c}" aria-label="${name}, ${n}${best >= n ? ', yours' : ''}"><i></i>${n}</span>`).join(''); };
+  function reset() { orbs = []; got = 0; bubble = false; safe = 0; q('#gx').textContent = 0; y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
+  function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(H - 225, last.y + (Math.random() - .5) * 380)) : 420; // Further on, some gates drift up and down.
+    const n = score + gates.length, drift = mode === 'play' && n > 14 && n % 3 === 0 ? Math.min(46, 16 + n * .6) : 0;
+    if (last && Math.random() < .62) orbs.push({ X: X - 118 + GW / 2 + (Math.random() - .5) * 40, y: Math.max(120, Math.min(H - 120, (last.y + m) / 2 + (Math.random() - .5) * 190)) });
+    gates.push({ X, y: m, y0: m, drift, g, done: false }); }
   function jump() {
     if (paused) { paused = false; q('#gc').hidden = true; v = -395; return; }
     if (mode === 'demo' || (mode === 'over' && t - dead > .45)) { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = true; }
     if (mode === 'play') { v = -395; flap = .16; app.sfx('flap'); for (let i = 0; i < 4; i++) bits.push({ x: 96, y: y + 8, vx: -60 - Math.random() * 60, vy: 20 + Math.random() * 60, l: .5 }); }
   }
-  function over() { mode = 'over'; dead = t; shake = .3; const top = score > best; if (top) { best = save.best[kind] = score; app.save(); } app.sfx('hit'); app.buzz('hit'); for (let i = 0; i < 18; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 340, vy: (Math.random() - .7) * 340, l: .9 }); q('#gn').textContent = top ? 'New best' : FLY_WORLDS[kind]; q('#gm').textContent = top ? `${score}. Tap to go again` : `${score} this time, ${best} best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 450); }
+  // Counts the flight and keeps a new best, also when you leave in the middle of one.
+  function count() { const top = score > best; if (top) best = save.best[kind] = score; save.flights++; save.passed += score; save.extra += got; app.save(); return top; }
+  function crash() { // a bubble takes the hit for you
+    if (safe > 0) return; if (!bubble) return over();
+    bubble = false; safe = 1.3; shake = .15; app.sfx('point'); app.buzz('tap'); for (let i = 0; i < 14; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 260, vy: (Math.random() - .5) * 260, l: .6 });
+  }
+  function over() { mode = 'over'; dead = t; shake = .3; const had = FLY_MEDALS.filter(m => best >= m[0]).length, top = count(), won = FLY_MEDALS[FLY_MEDALS.filter(m => best >= m[0]).length - 1]; medals(); app.sfx('hit'); app.buzz('hit'); for (let i = 0; i < 18; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 340, vy: (Math.random() - .7) * 340, l: .9 }); q('#gn').textContent = top ? (FLY_MEDALS.filter(m => best >= m[0]).length > had ? `${won[2]} medal` : 'New best') : FLY_WORLDS[kind]; q('#gm').textContent = top ? `${score}. Tap to go again` : `${score} this time, ${best} best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 450); }
   const BIT = { firefly: '#FFE98A', plane: '#FFFFFF', sub: '#BDF6F2' }[kind];
   function step(dt) {
     t += dt; flap -= dt; shake -= dt;
@@ -89,12 +107,15 @@ function flyerView(el, app) {
     v = Math.min(620, v + 1350 * dt); y += v * dt;
     if (mode === 'over') y = Math.min(y, H - 55);
     for (const g of gates) {
-      g.X -= sp * dt;
+      g.X -= sp * dt; if (g.drift) g.y = g.y0 + Math.sin(t * 1.5 + g.y0) * g.drift;
       if (!g.done && g.X + GW < 100) { g.done = true; if (mode === 'play') { score++; app.sfx('point'); q('#gs').textContent = score; } }
-      if (mode === 'play' && 110 + 15 > g.X && 110 - 15 < g.X + GW && (y - 11 < g.y - g.g / 2 || y + 11 > g.y + g.g / 2)) over();
+      if (mode === 'play' && 110 + 15 > g.X && 110 - 15 < g.X + GW && (y - 11 < g.y - g.g / 2 || y + 11 > g.y + g.g / 2)) crash();
     }
     if (gates[0].X < -110) { gates.shift(); add(gates[gates.length - 1].X + 236); }
-    if (mode === 'play' && (y > H - 30 || y < -40)) over();
+    if (mode === 'play' && (y > H - 30 || y < -40)) { crash(); if (mode === 'play') { v = y < 0 ? 60 : -520; y = Math.max(-38, Math.min(H - 32, y)); } }
+    safe -= dt;
+    for (const o of orbs) { o.X -= sp * dt; if (mode === 'play' && Math.hypot(o.X - 110, o.y - y) < 31) { o.got = true; got++; q('#gx').textContent = got; app.sfx('gem'); if (got % 5 === 0 && !bubble) { bubble = true; app.sfx('win'); if (got === 5) app.say('A bubble! It saves you once'); } for (let i = 0; i < 7; i++) bits.push({ x: o.X, y: o.y, vx: (Math.random() - .5) * 170, vy: (Math.random() - .5) * 170, l: .45 }); } }
+    orbs = orbs.filter(o => !o.got && o.X > -40);
     bits = bits.filter(b => (b.l -= dt) > 0); bits.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; });
   }
   function draw() {
@@ -102,18 +123,21 @@ function flyerView(el, app) {
     if (shake > 0) x.translate(Math.sin(t * 90) * 5 * shake, Math.cos(t * 70) * 5 * shake);
     for (const [s, k] of strips) { const o = -(dist * k % LW); x.drawImage(s, o, 0, LW, H); if (o + LW < W) x.drawImage(s, o + LW, 0, LW, H); }
     for (const g of gates) { if (g.X > W + 20) continue; if (kind === 'firefly') { x.drawImage(halo, g.X - 45, g.y - g.g / 2 - 100, 156, 130); x.drawImage(halo, g.X - 45, g.y + g.g / 2 - 30, 156, 130); } x.drawImage(G[0], g.X - 14, g.y - g.g / 2 - TH, GW + 28, TH); x.drawImage(G[1], g.X - 14, g.y + g.g / 2, GW + 28, TH); }
+    for (const o of orbs) if (o.X < W + 30) { const k = 1 + Math.sin(t * 4 + o.y) * .07; x.drawImage(orb, o.X - 24 * k, o.y - 24 * k, 48 * k, 48 * k); }
     for (const b of bits) { x.globalAlpha = Math.min(1, b.l * 2); x.fillStyle = BIT; x.beginPath(); x.arc(b.x, b.y, 2.600, 0, TAU); x.fill(); } x.globalAlpha = 1;
-    hero(t, y, Math.max(-.45, Math.min(1.100, v / 620)), flap);
+    if (safe > 0) x.globalAlpha = .45 + .35 * Math.sin(t * 26);
+    hero(t, y, Math.max(-.45, Math.min(1.100, v / 620)), flap); x.globalAlpha = 1;
+    if (bubble) { x.strokeStyle = 'rgba(214,246,242,.8)'; x.lineWidth = 2; x.fillStyle = 'rgba(190,250,245,.16)'; x.beginPath(); x.arc(110, y, 36, 0, TAU); x.fill(); x.stroke(); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.arc(110, y, 29, 3.6, 4.4); x.stroke(); }
   }
   reset(); for (let i = 0; i < 90; i++) step(1 / 60);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   let raf, last = 0;
   const loop = now => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo')) return; step(dt); draw(); };
   q('#gm').textContent = best ? `Tap to fly. Best ${best}` : 'Tap to fly';
-  draw(); raf = requestAnimationFrame(loop);
+  medals(); draw(); raf = requestAnimationFrame(loop);
   el.onpointerdown = e => { if (!e.target.closest('button')) { e.preventDefault(); jump(); } };
   el.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w && w !== kind) { save.world = w; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]')) app.home(); };
   const pause = () => { if (mode !== 'play' || paused) return false; paused = true; q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { if (e.code === 'Space' && !e.target.closest('button,textarea')) { e.preventDefault(); jump(); } }; addEventListener('keydown', key);
-  return { pause, state: () => ({ mode, paused, y, score, gates }), stop() { cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n) { for (let i = 0; i < n; i++) step(1 / 60); draw(); } };
+  return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble }), stop() { if (mode === 'play') { mode = 'left'; count(); } cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n) { for (let i = 0; i < n; i++) step(1 / 60); draw(); } };
 }

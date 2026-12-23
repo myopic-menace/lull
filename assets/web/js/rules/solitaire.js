@@ -115,6 +115,20 @@
     for (let i = 0; i < 60; i++) { o = draw(o); if (!o) return null; if (useful(o).length) return { draw: true }; }
     return null;
   }
+  // Looks for a real way to win by playing on from here many times, a little differently each time. Gives the first move of the
+  // first win found, or null. It knows where the hidden cards are, so a hint from here never leads astray.
+  function path(s0, tries = 40, stop = () => false) {
+    const r = random(s0.moves * 31 + s0.s.length + 7);
+    for (let k = 0; k < tries && !stop(); k++) {
+      let s = s0, idle = 0, first = null;
+      for (let i = 0; i < 300; i++) {
+        if (canFinish(s) || won(s)) return first;
+        const m = useful(s).map(x => ({ ...x, v: x.v + (k ? (r() - .5) * 60 : 0) })).sort((a, b) => b.v - a.v)[0];
+        if (m && !(k && r() < .12)) { s = move(s, m.from, m.n, m.to); idle = 0; first = first || { from: m.from, n: m.n, to: m.to }; } else { s = draw(s); if (!s || ++idle > 50) break; first = first || { draw: true }; }
+      }
+    }
+    return null;
+  }
   const kingWaits = s => (s.w.length && rank(s.w[s.w.length - 1]) === 12) ||
     s.t.some((p, i) => s.down[i] && rank(p[s.down[i]]) === 12);
 
@@ -127,6 +141,6 @@
     return null;
   }
 
-  const api = { suit, rank, red, random, deal, pile, canLift, canMove, move, draw, best, useful, hint, won, canFinish, finishMove };
+  const api = { suit, rank, red, random, deal, pile, canLift, canMove, move, draw, best, useful, hint, path, won, canFinish, finishMove };
   if (typeof module !== 'undefined') module.exports = api; else root.Solitaire = api;
 })(this);

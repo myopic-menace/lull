@@ -2,21 +2,24 @@
 
 Small games for a spare moment, and Solitaire. Android, offline, no ads, no permissions.
 
-- **Five minutes:** a one-tap flyer with three worlds, and Rooftop Dash, a three-lane runner (fox or robot), 2048, Falling Blocks, and Rat Slap against Bolt or for two on one phone
-- **Sit down:** Solitaire with winnable deals, draw one or three, hints, undo and stats; Nonogram with 41 pictures and endless patterns; Sudoku in four levels; Minesweeper that never needs a guess
+- **Five minutes:** a one-tap flyer with three worlds, medals and bubbles; Rooftop Dash, a three-lane runner (fox or robot) with gaps, magnets, shields and goals; 2048 on three boards; Falling Blocks as classic, forty lines or calm; Rat Slap against Bolt or for two on one phone
+- **Sit down:** Solitaire as Klondike, FreeCell or Spider, with hints that lead to a win; Nonogram with 124 pictures and endless patterns; Sudoku in four levels and Minesweeper without guessing, both with hints that say why
+- **Today's puzzles:** one Solitaire, Nonogram, Sudoku and Minesweeper a day, picked by the date. **Your numbers** in Settings has every record.
 
 ## Code
 - `src/` one Activity with a WebView. `assets/web/` is the whole app, plain JavaScript with no build step.
 - `js/app.js` saving, screens, sheets. `js/rules/` the rules of each game, with no screen code.
-- `js/solitaire.js`, `js/flyer.js`, `js/runner.js`, `js/twos.js`, `js/blocks.js`, `js/ratslap.js`, `js/nonogram.js`, `js/sudoku.js`, `js/mines.js` the screens. A game is drawn 412 units wide and scaled to the phone.
+- `js/solitaire.js` the card table; `js/solitaire-kinds.js` what is different in Klondike, FreeCell and Spider. `js/daily.js` today's puzzles. A game asks `app.slot(...)` where it is kept, so a daily never touches your own game.
+- `js/flyer.js`, `js/runner.js`, `js/twos.js`, `js/blocks.js`, `js/ratslap.js`, `js/nonogram.js`, `js/sudoku.js`, `js/mines.js` the screens. A game is drawn 412 units wide and scaled to the phone.
 - A new screen must be leavable: `test/ui.cjs` taps the back button and uses Android back in every game.
 - `js/bits.js` what the board games share: top bar, bottom bar, clock, end box, new game sheet.
-- `js/pictures.js` the nonogram pictures. Solved ones are saved by name, so don't rename them.
-- `js/deals.js` winnable deal numbers, made by `tools/make-deals.js`. Changing how `deal()` shuffles breaks them and saved games.
+- `js/pictures.js` the nonogram pictures. Solved ones are saved by name, so don't rename them. A capital letter is a gap in the puzzle that only gets its colour at the end.
+- `js/deals.js` winnable deal numbers, made by `tools/make-deals.js`. Changing how `deal()` shuffles breaks them and saved games. `js/spider-deals.js` is the same for Spider, made by `tools/make-spider.js`.
+- Saved data only ever gains parts. `test/ui.cjs` opens a 0.2.1 save (job `old`) and several broken ones.
 - `js/scenes.js` the night fair and the picture on each tile. `js/sound.js` makes every sound.
 
 ## Test and release
-1. `node --test test/*.test.js` and `node test/ui.cjs` (plays the app in Chromium; needs Playwright).
+1. `node --test test/*.test.js` and `node test/ui.cjs [folder] [jobs]` (plays the app in Chromium; needs Playwright).
 2. Raise `versionCode` and `versionName` in `AndroidManifest.xml`, add `releases/notes-<version>.md`.
 3. `tools/toolchain.sh` once, then `LULL_KEYS=<folder with lull.p12 and pass.txt> RELEASE=1 ./build.sh`.
 4. Merge to main. `release.yml` checks the signer and publishes the APK.

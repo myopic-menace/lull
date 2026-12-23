@@ -39,3 +39,8 @@ function cardBack() {
   const id = 'b' + uid++;
   return `<svg viewBox="0 0 52 74" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1B2A57"/><stop offset=".55" stop-color="#2F3F7E"/><stop offset="1" stop-color="#6E5FA6"/></linearGradient><clipPath id="${id}c"><rect x="3.500" y="3.500" width="45" height="67" rx="3"/></clipPath></defs><rect x=".4" y=".4" width="51.200" height="73.200" rx="5" fill="#F3F4F8" stroke="#A9B0C4" stroke-width=".8"/><g clip-path="url(#${id}c)"><rect width="52" height="74" fill="url(#${id})"/><path d="M31 24a12 12 0 1 0 6 19 10 10 0 0 1-6-19z" fill="#F4E9C8"/>${[[12, 14], [40, 18], [15, 58], [38, 60], [27, 11], [42, 34], [10, 36], [26, 65]].map(([x, y], i) => `<path d="M${x} ${y - 2.400}l.6 1.800 1.800.6-1.800.6-.6 1.800-.6-1.800-1.800-.6 1.800-.6z" fill="#fff" opacity="${i % 2 ? .6 : .95}"/>`).join('')}</g></svg>`;
 }
+// For small cards, where only the top edge shows: a large rank and suit, and one big pip.
+function cardFaceSmall(s, r) {
+  const f = FACE, ink = f.ink[s % 2];
+  return `<svg viewBox="0 0 52 74" aria-hidden="true"><rect x=".4" y=".4" width="51.200" height="73.200" rx="5" fill="${f.bg}" stroke="${f.line}" stroke-width="1"/><g fill="${ink}"><text x="${r === 9 ? 2 : 4}" y="26" font-size="29" font-family="Jost,sans-serif" font-weight="600" letter-spacing="${r === 9 ? -2.600 : 0}">${RANK[r]}</text>${pip(s, 39, 16, 18)}${pip(s, 26, 52, 32)}</g></svg>`;
+}

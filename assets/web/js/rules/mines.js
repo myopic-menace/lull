@@ -10,25 +10,25 @@
   }
   function flood(s, i) { const open = s.open.slice(), q = [i]; while (q.length) { const c = q.pop(); if (open[c] || s.flag[c]) continue; open[c] = true; if (!s.count[c]) q.push(...s.near[c]); } return open; }
   const check = s => ({ ...s, won: s.hit < 0 && s.open.every((o, i) => o || s.mines[i]) });
-  // Everything that can be worked out from the open numbers: { safe, mine }.
+  // Everything that can be worked out from the open numbers: { safe, mine }. from: for each of those, the numbers that show it.
   function reason(s) {
-    const sets = [], safe = new Set(), mine = new Set();
-    s.open.forEach((o, i) => { if (o && s.count[i]) { const c = s.near[i].filter(j => !s.open[j]); if (c.length) sets.push({ c, n: s.count[i] }); } });
+    const sets = [], safe = new Set(), mine = new Set(), from = {}, tell = (j, l) => { from[j] = from[j] || l; };
+    s.open.forEach((o, i) => { if (o && s.count[i]) { const c = s.near[i].filter(j => !s.open[j]); if (c.length) sets.push({ i, c, n: s.count[i] }); } });
     let change = true;
     while (change) {
       change = false;
       for (const t of sets) {
         const c = t.c.filter(j => !safe.has(j) && !mine.has(j)), n = t.n - t.c.filter(j => mine.has(j)).length; t.c = c; t.n = n;
         if (!c.length) continue;
-        if (n === 0) { c.forEach(j => safe.add(j)); change = true; } else if (n === c.length) { c.forEach(j => mine.add(j)); change = true; }
+        if (n === 0) { c.forEach(j => { safe.add(j); tell(j, [t.i]); }); change = true; } else if (n === c.length) { c.forEach(j => { mine.add(j); tell(j, [t.i]); }); change = true; }
       }
       if (!change) for (const a of sets) for (const b of sets) { // one number's cells inside another's
         if (a === b || !a.c.length || a.c.length >= b.c.length || !a.c.every(j => b.c.includes(j))) continue;
         const rest = b.c.filter(j => !a.c.includes(j)), n = b.n - a.n;
-        if (n === 0 || n === rest.length) { rest.forEach(j => (n ? mine : safe).add(j)); change = true; }
+        if (n === 0 || n === rest.length) { rest.forEach(j => { (n ? mine : safe).add(j); tell(j, [a.i, b.i]); }); change = true; }
       }
     }
-    return { safe: [...safe], mine: [...mine] };
+    return { safe: [...safe], mine: [...mine], from };
   }
   function fair(s, first) { let t = { ...s, open: flood(s, first) }; for (;;) { if (check(t).won) return true; const r = reason(t).safe; if (!r.length) return false; for (const i of r) t = { ...t, open: flood(t, i) }; } }
   function open(s, i, rnd, noGuess = true) {

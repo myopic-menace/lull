@@ -2,8 +2,8 @@
 const BOLT = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22V10" stroke="#55608A" stroke-width="4"/><circle cx="50" cy="9" r="6" fill="#FF8FB0"/><rect x="10" y="46" width="10" height="20" rx="4" fill="#55608A"/><rect x="80" y="46" width="10" height="20" rx="4" fill="#55608A"/><rect x="18" y="22" width="64" height="64" rx="16" fill="#DDE4F2"/><rect x="26" y="36" width="48" height="24" rx="10" fill="#1A2450"/><circle cx="39" cy="48" r="5" fill="#7FE8E0"/><circle cx="61" cy="48" r="5" fill="#7FE8E0"/><path d="M38 72h24" stroke="#55608A" stroke-width="4" stroke-linecap="round"/></svg>';
 const SLAP_HAND = '<svg viewBox="0 0 100 130"><path d="M30 128C20 104 6 92 6 80c4-8 12-4 18 6V26a7.500 7.500 0 0 1 15 0v32V12a7.500 7.500 0 0 1 15 0v44V18a7.500 7.500 0 0 1 15 0v40V32a7.500 7.500 0 0 1 15 0v52c0 20-6 28-10 44z" fill="#F2C29B" stroke="#C98E6B" stroke-width="2"/></svg>';
 function ratSlapView(el, app) {
-  const G = app.data.slap, two = G.two, deal = () => RatSlap.deal(Math.random);
-  let s = G.cur = G.cur && G.cur.winner < 0 ? G.cur : deal(), timers = new Set(), turnNo = 0, note = null;
+  const G = app.data.slap, two = G.two, deal = () => RatSlap.deal(Math.random, G.rules);
+  let s = G.cur = G.cur && G.cur.winner < 0 ? G.cur : deal(), timers = new Set(), turnNo = 0, note = null, since = 0; // since: when the pile became worth a slap
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
   // Bolt waits while a sheet is open or the app is away.
   const foe = (f, ms, id = turnNo) => later(() => { if (turnNo !== id) return; if (document.hidden || app.sheetOpen()) foe(f, ms, id); else f(); }, ms);
@@ -36,22 +36,24 @@ function ratSlapView(el, app) {
   const say = f => { note = f; draw(); later(() => { if (note === f) { note = null; draw(); } }, 1200); };
   function changed() {
     G.cur = s; const id = ++turnNo; draw(); app.save(); if (s.winner >= 0) return over();
-    const can = RatSlap.slappable(s);
+    const can = RatSlap.slappable(s); since = can ? performance.now() : 0;
     if (can && !two) { const t = RatSlap.reaction(G.level, Math.random); if (t) foe(() => slap(1), t * 1000, id); }
     if (s.due >= 0) foe(() => { s = RatSlap.collect(s); app.sfx('flip'); changed(); }, can ? 1900 : 1100, id);
     else if (!two && s.turn === 1) foe(() => { if (RatSlap.canPlay(s, 1)) play(1); }, can ? 1700 : 720, id);
+    if (!can && !two && s.pile.length > 1 && s.hands[1].length > 3 && Math.random() < { easy: .05, medium: .025, hard: .008 }[G.level]) foe(() => slap(1), 420, id); // now and then Bolt gets carried away
   }
   function play(w) { s = RatSlap.play(s, w); s.lastBy = w; note = null; app.sfx('card'); changed(); }
   function slap(w) {
-    const why = RatSlap.slappable(s), o = RatSlap.slap(s, w); if (!o) return;
+    const why = RatSlap.slappable(s), ms = performance.now() - since, o = RatSlap.slap(s, w); if (!o) return;
+    const best = o.last === 'won' && !two && w === 0 && (!G.fast || ms < G.fast), took = `${(ms / 1000).toFixed(2)} seconds`; if (best) G.fast = Math.round(ms);
     s = o; const h = q('.hand'); h.hidden = false; h.className = 'hand w' + w; h.innerHTML = SLAP_HAND; void h.offsetWidth; h.classList.add('go'); later(() => { h.hidden = true; }, 420);
     app.sfx('slap'); app.buzz(o.last === 'won' ? 'tap' : 'hit'); changed();
-    if (s.winner < 0) say((me, other) => o.last === 'won' ? `${me === w ? 'You' : other} got the ${why}!` : me === w ? 'Nothing there. You lose a card' : `${other} slapped too soon`);
+    if (s.winner < 0) say((me, other) => o.last === 'won' ? `${me === w ? 'You' : other} got the ${why}!${me === w ? ` ${took}${best && G.won + G.lost ? ', your fastest' : ''}` : ''}` : me === w ? 'Nothing there. You lose a card' : `${other} slapped too soon`);
   }
   function over() {
-    const me = s.winner === 0; if (!two && !s.counted) { s.counted = true; G[me ? 'won' : 'lost']++; app.save(); }
+    const me = s.winner === 0; if (!two && !s.counted) { s.counted = true; G[me ? 'won' : 'lost']++; G.row = me ? G.row + 1 : 0; G.bestRow = Math.max(G.bestRow, G.row); app.save(); }
     app.sfx(me || two ? 'win' : 'hit'); app.buzz(me || two ? 'win' : 'hit');
-    later(() => endBox(el, 'Game over', two ? `${me ? 'The bottom' : 'The top'} player wins` : me ? 'You beat Bolt' : 'Bolt wins this one'), 700);
+    later(() => endBox(el, 'Game over', two ? `${me ? 'The bottom' : 'The top'} player wins` : me ? `You beat Bolt${G.row > 1 ? `, ${G.row} in a row` : ''}` : 'Bolt wins this one'), 700);
   }
   function restart() { timers.forEach(clearTimeout); timers.clear(); G.cur = null; app.save(); app.sfx('flip'); app.redraw(); }
   el.onpointerdown = e => {
@@ -63,7 +65,9 @@ function ratSlapView(el, app) {
     const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'again') restart();
     if (a === 'new') levelSheet(app, {
       level: two ? 'two' : G.level, levels: [['easy', 'Bolt, relaxed', 'Slow to slap, and misses some'], ['medium', 'Bolt, quick', 'You have to pay attention'], ['hard', 'Bolt, lightning', 'Hardly ever misses'], ['two', 'Two players', 'Sit at the two ends of the phone']],
-      note: `<p class="rules"><b>Slap</b> when two cards match, or match with one card between them. Slap wrong and you lose a card.</p><p class="rules"><b>Jack, queen, king, ace:</b> the other player gets 1, 2, 3 or 4 chances to play one too, or you take the pile.</p><p class="rules">Take every card to win. You’ve won ${G.won} and lost ${G.lost} against Bolt.</p>`,
+      note: `<p class="rules"><b>Slap</b> when two cards match, or match with one card between them. Slap wrong and you lose a card.</p><p class="rules"><b>Jack, queen, king, ace:</b> the other player gets 1, 2, 3 or 4 chances to play one too, or you take the pile.</p><p class="rules">Take every card to win.${G.won + G.lost ? ` You’ve won ${G.won} and lost ${G.lost} against Bolt.` : ''}${G.fast ? ` Your fastest slap took ${(G.fast / 1000).toFixed(2)} seconds.` : ''}</p>`,
+      more: () => `<h2 class="h2">Slap on these too</h2>${[['ends', 'Top and bottom', 'The new card matches the first one in the pile'], ['ten', 'Tens', 'Two cards that add up to ten'], ['marry', 'Marriage', 'A king and a queen together']].map(([k, t, d]) => switchRow(k, t, d, G.rules[k])).join('')}<p class="rules">These start with the next game.</p>`,
+      tap(k) { G.rules[k] = !G.rules[k]; app.save(); },
       go: l => { G.two = l === 'two'; if (l !== 'two') G.level = l; restart(); }
     });
   };

@@ -2,7 +2,7 @@
 const IC = {
   back: 'M15 5l-7 7 7 7', new: 'M12 5v14M5 12h14', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.400-1.600 1-2.100A6 6 0 0 0 12 3z',
   pen: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', wipe: 'M20 20H9l-5-5 9-10 7 7-7 8M8 10l7 7', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7', drop: 'M5 6l7 7 7-7M5 13l7 7 7-7', turn: 'M19 12a7 7 0 1 1-2.500-5.400M19 4v4h-4',
-  flag: 'M6 21V4l12 5-12 5', fill: 'M5 5h14v14H5z', cross: 'M6 6l12 12M18 6L6 18', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', more: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5'
+  flag: 'M6 21V4l12 5-12 5', check: 'M5 12.500l4.500 4.500L19 7.500', wand: 'M5 19L15 9M14 4v3M19 9h-3M18.500 4.500L16.500 6.500M10 4l.5 1.500M20 14l-1.500-.5', fill: 'M5 5h14v14H5z', cross: 'M6 6l12 12M18 6L6 18', magnet: 'M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v8a2 2 0 0 0 4 0V4M6 4h4M14 4h4', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', more: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5'
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const barTop = app => Math.max(app.top, 20) + 6, footGap = app => app.bottom + 18, footTop = app => app.h - footGap(app) - 64;
@@ -15,14 +15,40 @@ function clockFor(el, app, cur, live) {
   const t = setInterval(() => { if (document.hidden || app.sheetOpen() || !live()) return; const c = cur(); c.t++; el.querySelector('#tm').textContent = mmss(c.t); if (c.t % 5 === 0) app.save(); }, 1000);
   return () => clearInterval(t);
 }
+// Everything counted so far, for the page in Settings. A game you haven't played stays off it.
+function allNumbers(d) {
+  const n = x => x.toLocaleString(), wins = (g, name) => g?.played ? [[name, `${n(g.won)} of ${n(g.played)} won${g.time ? `, best ${mmss(g.time)}` : ''}`]] : [], s = d.sol.stats, out = [];
+  const add = (t, l) => { l = l.filter(Boolean); if (l.length) out.push([t, l]); }, some = (v, t, x) => v ? [t, x ?? n(v)] : null;
+  const row = dailyRow(d.daily.done, dayNumber()); add('Today’s puzzles', [some(row.days, 'Days played'), some(row.now, 'Days in a row'), some(row.best, 'Longest row')]);
+  add('Solitaire', [...wins(s[1], 'Draw one'), ...wins(s[3], 'Draw three'), ...wins(s.fc, 'FreeCell'), ...wins(s.s1, 'Spider, one suit'), ...wins(s.s2, 'Spider, two suits'), ...wins(s.s4, 'Spider, four suits')]);
+  add('Nonogram', [some(Object.keys(d.nono.solved).length, 'Pictures', `${Object.keys(d.nono.solved).length} of ${Pictures.LIST.length}`), some(d.nono.patterns, 'Patterns')]);
+  add('Sudoku', SUDOKU_LEVELS.flatMap(([k, t]) => wins(d.sudoku.stats[k], t))); add('Minesweeper', MINE_LEVELS.flatMap(([k, t]) => wins(d.mines.stats[k], t)));
+  add('Flyer', [...Object.entries(FLY_WORLDS).map(([k, t]) => some(d.fly.best[k], `${t}, best`)), some(d.fly.flights, 'Flights'), some(d.fly.passed, 'Gates passed')]);
+  add('Rooftop Dash', [some(d.run.best, 'Best', n(d.run.best) + ' m'), some(d.run.runs, 'Runs'), some(d.run.metres, 'All together', n(d.run.metres) + ' m'), some(d.run.gems, 'Gems')]);
+  add('2048', [some(d.twos.best, 'Best'), some(d.twos.top, 'Highest tile'), ...[3, 5].map(k => some(d.twos.boards[k]?.best, `Best, ${k} by ${k}`)), some(d.twos.games, 'Games')]);
+  add('Falling Blocks', [some(d.blocks.best, 'Best'), some(d.blocks.sprint, 'Forty lines', mmss(d.blocks.sprint)), some(d.blocks.calm, 'Calm, most lines'), some(d.blocks.lines, 'Lines all together')]);
+  add('Rat Slap', [d.slap.won + d.slap.lost ? ['Against Bolt', `${n(d.slap.won)} won, ${n(d.slap.lost)} lost`] : null, some(d.slap.bestRow, 'Best streak'), some(d.slap.fast, 'Fastest slap', (d.slap.fast / 1000).toFixed(2) + ' s')]);
+  return out.length ? out : [['Nothing yet', [['Play a game and it shows up here', '']]]];
+}
 function endBox(el, title, text, label = 'Play again') {
   el.querySelector('.winbox')?.remove();
   const d = document.createElement('div'); d.className = 'winbox glass'; d.innerHTML = `<p class="h2">${title}</p><p>${text}</p><button class="pill" data-a="again">${label}</button>`; el.append(d);
 }
-// levels: [[key, name, small print]]. go(level) starts a new game.
-function levelSheet(app, { levels, level, nums, go, note = '' }) {
+// Says why, over the bottom of the screen. The button does it for you; a tap anywhere else puts the card away.
+function hintCard(el, app, text, label, act, gone) {
+  el.querySelector('.why')?.close(); const d = document.createElement('div'); d.className = 'why glass'; d.style.bottom = footGap(app) + 76 + 'px'; d.innerHTML = `<p>${text}</p>${label ? `<button class="pill">${label}</button>` : ''}`; el.append(d);
+  const hide = [...el.querySelectorAll('.glowc,.show')].some(x => { const a = x.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom; });
+  if (hide) { d.style.bottom = 'auto'; d.style.top = app.top + 84 + 'px'; }
+  const away = e => { if (!d.contains(e.target)) d.close(); };
+  d.close = () => { if (!d.isConnected) return; d.remove(); el.removeEventListener('pointerdown', away, true); gone?.(); };
+  el.addEventListener('pointerdown', away, true); d.onclick = e => { if (e.target.closest('button')) { e.stopPropagation(); d.close(); act(); } };
+}
+const switchRow = (k, t, d, on) => `<button class="line" role="switch" data-o="${k}" aria-checked="${!!on}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
+// levels: [[key, name, small print]]. go(level) starts a new game. more: rows of its own, and what a tap on one does.
+function levelSheet(app, { levels, level, nums, go, note = '', more, tap }) {
   let on = level;
-  const draw = () => app.sheet(`<h2 class="h2">New game</h2>${nums ? `<div class="nums">${nums(on).map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>` : ''}<div role="radiogroup">${levels.map(([k, t, d]) => `<button class="line" role="radio" data-l="${k}" aria-checked="${k === on}"><span><b>${t}</b><small>${d}</small></span><i class="dot"></i></button>`).join('')}</div>${note}<button class="pill wide" data-n="1">Start</button>`, e => {
+  const draw = () => app.sheet(`<h2 class="h2">New game</h2>${nums ? `<div class="nums">${nums(on).map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>` : ''}<div role="radiogroup">${levels.map(([k, t, d]) => `<button class="line" role="radio" data-l="${k}" aria-checked="${k === on}"><span><b>${t}</b><small>${d}</small></span><i class="dot"></i></button>`).join('')}</div>${note}<button class="pill wide" data-n="1">Start</button>${more ? more() : ''}`, e => {
+    const o = e.target.closest('[data-o]')?.dataset.o; if (o) { app.sfx('tap'); if (tap(o) !== false) draw(); }
     const l = e.target.closest('[data-l]')?.dataset.l; if (l) { on = l; app.sfx('tap'); draw(); }
     if (e.target.closest('[data-n]')) { app.closeSheet(); go(on); }
   });

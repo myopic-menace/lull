@@ -30,6 +30,12 @@
   // Solved means every clue matches, so another valid answer also counts.
   const solved = (c, g) => c.rows.every((r, y) => '' + r === '' + runs(g[y].map(v => v === 1))) && c.cols.every((r, x) => '' + r === '' + runs(g.map(l => l[x] === 1)));
   const lineDone = (clue, cells) => '' + clue === '' + runs(cells.map(v => v === 1));
+  // Which of a line's clues are surely done: counted in from both ends, over squares that are already known.
+  function doneClues(clue, cells) {
+    if (lineDone(clue, cells)) return clue.map(() => true);
+    const from = (k, l) => { let i = 0, n = 0; while (i < l.length && l[i]) { if (l[i] === 2) { i++; continue; } let e = i; while (l[e] === 1) e++; if (l[e] === 0 || e - i !== k[n]) break; n++; i = e; } return n; };
+    const a = from(clue, cells), b = from([...clue].reverse(), [...cells].reverse()); return clue.map((_, i) => i < a || i >= clue.length - b);
+  }
   const hint = (c, g) => { for (let y = 0; y < g.length; y++) { const l = line(c.rows[y], g[y]); if (l) { const x = l.findIndex((v, i) => v && !g[y][i]); if (x >= 0) return { x, y, v: l[x] }; } } for (let x = 0; x < g[0].length; x++) { const l = line(c.cols[x], g.map(r => r[x])); if (l) { const y = l.findIndex((v, i) => v && !g[i][x]); if (y >= 0) return { x, y, v: l[y] }; } } return null; };
   // An endless supply: mirrored random shapes that can be solved without guessing.
   function make(size, rnd) {
@@ -37,9 +43,9 @@
       const half = Math.ceil(size / 2), g = Array.from({ length: size }, () => Array.from({ length: half }, () => rnd() < .56));
       const s = g.map((r, y) => r.map((v, x) => { let n = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (g[y + a]?.[x + b]) n++; return n > 4 ? true : n < 3 ? false : v; }));
       const pic = s.map(r => [...Array(size).keys()].map(x => r[x < half ? x : size - 1 - x] ? '#' : '.').join(''));
-      const c = clues(pic); if (c.rows.every(r => r.length) && c.cols.every(r => r.length) && solve(c).done) return pic;
+      const c = clues(pic); if (c.rows.every(r => r.length) && c.cols.every(r => r.length) && [...c.rows, ...c.cols].reduce((n, l) => n + l.length, 0) >= size * (size > 5 ? 4 : 2.8) && solve(c).done) return pic; // several clues to a line, so it takes some thought
     }
   }
-  const api = { clues, line, solve, solved, lineDone, hint, make };
+  const api = { clues, line, solve, solved, lineDone, doneClues, hint, make };
   if (typeof module !== 'undefined') module.exports = api; else root.Nonogram = api;
 })(this);
