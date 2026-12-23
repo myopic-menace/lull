@@ -7,6 +7,7 @@ set -euo pipefail
 NEW=$(realpath "$1"); OLD=${2:+$(realpath "$2")}
 cd "$(dirname "$0")"
 HERE=$PWD; OUT=$(git rev-parse --show-toplevel)/robot-out; rm -rf "$OUT"; mkdir -p "$OUT"
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
 API=36; IMAGE="system-images;android-$API;google_apis;x86_64"
 SDK=$ANDROID_HOME; SM=$SDK/cmdline-tools/latest/bin; export PATH=$SDK/platform-tools:$SDK/emulator:$SM:$PATH
 APP=$(python3 -c 'import json;print(json.load(open("tour.json"))["app"])')
@@ -28,8 +29,8 @@ if [ -z "$(adb devices | grep -w device || true)" ]; then
   # The downloads now and then fail; the phone itself now and then does not start.
   for i in 1 2 3; do (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" > "$W/sdk.log" 2>&1 && break; tail -5 "$W/sdk.log"; [ $i = 3 ] && exit 1; sleep 15; done
   for i in 1 2 3; do
-    echo no | avdmanager create avd -f -n robot -k "$IMAGE" -d pixel_6 > /dev/null
-    printf 'hw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> ~/.android/avd/robot.avd/config.ini
+    echo no | avdmanager create avd -f -n robot -k "$IMAGE" -d pixel_6 > "$W/avd.log" 2>&1 || cat "$W/avd.log"
+    printf 'hw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/robot.avd/config.ini"
     emulator -avd robot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none > "$OUT/emulator.log" 2>&1 &
     EMU=$!
     if timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'; then break; fi
