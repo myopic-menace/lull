@@ -27,7 +27,7 @@ function allNumbers(d) {
   add('Flyer', [...Object.entries(FLY_WORLDS).map(([k, t]) => some(d.fly.best[k], `${t}, best`)), some(d.fly.flights, 'Flights'), some(d.fly.passed, 'Gates passed')]);
   add('Rooftop Dash', [some(d.run.best, 'Best', n(d.run.best) + ' m'), some(d.run.runs, 'Runs'), some(d.run.metres, 'All together', n(d.run.metres) + ' m'), some(d.run.gems, 'Gems')]);
   add('2048', [some(d.twos.best, 'Best'), some(d.twos.top, 'Highest tile'), ...[3, 5].map(k => some(d.twos.boards[k]?.best, `Best, ${k} by ${k}`)), some(d.twos.games, 'Games')]);
-  add('Falling Blocks', [some(d.blocks.best, 'Best'), some(d.blocks.sprint, 'Forty lines', mmss(d.blocks.sprint)), some(d.blocks.calm, 'Calm, most lines'), some(d.blocks.lines, 'Lines all together')]);
+  add('Falling Blocks', [some(d.blocks.best, 'Best'), some(d.blocks.sprint, 'Forty lines', mmss(Math.floor(d.blocks.sprint))), some(d.blocks.rush, 'Two minutes'), some(d.blocks.dig, 'Dig out', mmss(Math.floor(d.blocks.dig))), some(d.blocks.calm, 'Calm, most lines'), some(d.blocks.lines, 'Lines all together')]);
   add('Rat Slap', [d.slap.won + d.slap.lost ? ['Against Bolt', `${n(d.slap.won)} won, ${n(d.slap.lost)} lost`] : null, some(d.slap.bestRow, 'Best streak'), some(d.slap.fast, 'Fastest slap', (d.slap.fast / 1000).toFixed(2) + ' s')]);
   return out.length ? out : [['Nothing yet', [['Play a game and it shows up here', '']]]];
 }

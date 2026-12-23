@@ -2,7 +2,7 @@
 
 Small games for a spare moment, and Solitaire. Android, offline, no ads, no permissions.
 
-- **Five minutes:** a one-tap flyer with three worlds, medals and bubbles; Rooftop Dash, a three-lane runner (fox or robot) with gaps, magnets, shields and goals; 2048 on three boards; Falling Blocks as classic, forty lines or calm; Rat Slap against Bolt or for two on one phone
+- **Five minutes:** a one-tap flyer with three worlds that each play a little differently, goals, medals and bubbles; Rooftop Dash, a three-lane runner (fox or robot) with gaps, raised roofs, magnets, shields and goals; 2048 on three boards; Falling Blocks as classic, forty lines, two minutes, dig out or calm; Rat Slap against Bolt (who can learn your speed) or for two on one phone
 - **Sit down:** Solitaire as Klondike, FreeCell, Spider, TriPeaks, Pyramid, Yukon or Golf, with hints that lead to a win; Nonogram with 145 pictures and endless patterns; Sudoku in three kinds (classic, diagonal and sums) and four levels, and Minesweeper in five sizes without guessing. Hints say why
 - **Today's puzzles:** one Solitaire, Nonogram, Sudoku and Minesweeper a day, picked by the date, with a calendar of the days before. **Your numbers** in Settings has every record.
 

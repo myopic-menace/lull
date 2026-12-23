@@ -2,9 +2,9 @@
 const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksView, slap: ratSlapView, sol: solitaireView, nono: nonogramView, sudoku: sudokuView, mines: minesView };
 {
   const $ = i => document.getElementById(i), KEY = 'lull';
-  const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0 },
+  const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0, goal: 0, tally: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0 },
     sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {} },
-    twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, games: 0, lines: 0 },
+    twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, dig: 0, rush: 0, games: 0, lines: 0 },
     slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, pace: 900, rules: {} },
     nono: { cur: null, size: 10, solved: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
   try { // take what was saved, keep the shape above
@@ -95,7 +95,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   let three;
   const need3D = () => three = three || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/three.min.js'; s.onload = ok; s.onerror = no; document.body.append(s); });
   function open(g, day = 0) { app.daily = day; if (g === 'run') need3D().then(() => show('run')); else show(g); }
-  function goHome() { closeSheet(); app.daily = 0; $('home').scrollTop = 0; show('home'); }
+  function goHome() { closeSheet(); say(''); app.daily = 0; $('home').scrollTop = 0; show('home'); }
 
   // ---- called from Android, and when the screen changes
   window.Lull = {

@@ -59,3 +59,4 @@
 .sud .first{padding:7px 0 0 6px}.sud .first i{height:84%;margin-top:auto}.sud .first u{font-size:10px}.sud .diag:not(.sel,.same,.near,.show){background:rgba(228,192,244,.13)}.why small{display:block;font-size:14px;color:var(--t2);margin-bottom:4px}
 .winbox .plain{margin:12px 0 0}.winbox .plain+.plain{margin-left:10px}
 :is(.cc,.rc).lit,:is(.cc,.rc).lit>span{color:#FFE27A;opacity:1!important}
+.gtop b.best{color:#FFE27A}
