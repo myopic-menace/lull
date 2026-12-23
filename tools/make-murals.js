@@ -86,6 +86,34 @@ const PAINT = {
     p.art(18, 17, '.....yy... o..yyyyy.. oo.ybyyyy. ooyybyyyky .oyybyyyyy oo.ybyyyy. o..yyyyy.. .....yy...', { o: '#FFB347', y: '#FFE08A', b: '#2682BE', k: '#2B2350' });
     p.art(13, 4, '....gggg.... ...gGggGgg.. ..ggGGGGgg.. l.gGggggGgll llgggggggglkl .l..gggg.lll ..ll....ll.. .ll......ll.', { g: '#3F9670', G: '#8FD39A', l: '#6CBF7B', k: '#2B2350' });
     [[14, 14], [15, 17], [13, 21], [5, 22], [4, 7], [28, 13], [27, 9], [12, 25]].forEach(([x, y], i) => p.dot(x, y, i % 2 ? '#D6FBF6' : '#FFF6EA'));
+  },
+  'Balloon morning'(p) {
+    p.sky(0, 28, ['#6FA8E8', '#93BEF0', '#B9D4F5', '#E6D3EC', '#FBD3C4', '#FFE3B0']);
+    const cloud = (x, y, w) => { p.rect(x, y, w, 1, '#FFF6EA'); p.rect(x + 1, y - 1, w - 3, 1, '#FFF6EA'); }; cloud(1, 3, 7); cloud(20, 13, 8); cloud(0, 19, 6);
+    p.oval(25, 26, 3.500, 3.500, '#FFF1A6');
+    p.poly([[0, 32], [0, 25], [5, 22], [10, 26], [16, 23], [22, 27], [30, 24], [30, 32]], '#A9A0D8'); p.poly([[0, 34], [0, 28], [8, 27], [16, 30], [24, 28], [30, 29], [30, 34]], '#7FB08A');
+    p.poly([[0, 40], [0, 33], [10, 31], [20, 33], [30, 31], [30, 40]], '#6CBF7B'); p.where((x, y) => y > 32 && y < 40 && x > 14 && x < 30 && (Math.floor(x + y * .7) % 4) < 1.500 && y > 33.500 - (x - 20) * .1, '#4F9E68');
+    p.poly([[4, 40], [7, 35], [11, 32], [13, 32], [10, 36], [10, 40]], '#8FD0F0'); p.rect(5, 38, 4, 1, '#FFF6EA'); // a stream
+    p.rect(18, 34, 5, 3, '#FFF6EA'); p.poly([[17, 34], [20.500, 31], [24, 34]], '#E4475E'); p.rect(20, 35, 1, 2, '#7A4B3A'); // a farm
+    const balloon = (x, y, r, cols) => {
+      p.where((a, b) => { const v = b - y; return v <= 0 ? Math.hypot(a - x, v) <= r : Math.abs(a - x) <= r * (1 - .72 * (v / (r * 1.3)) ** 1.5) && v < r * 1.3; }, a => cols[Math.min(cols.length - 1, Math.floor(Math.abs(a + .5 - x) / r * cols.length))]);
+      const b = Math.round(y + r * 1.3); p.dot(Math.round(x - 1.500), b, '#7A4B3A'); p.dot(Math.round(x + .5), b, '#7A4B3A'); p.rect(Math.round(x - 1.500), b + 1, 3, 2, '#B07A52');
+    };
+    balloon(10.500, 11, 7, ['#FFD966', '#E4475E', '#FFF6EA', '#E4475E']); balloon(23.500, 6, 4.500, ['#FFF6EA', '#3FA7A0', '#FFD966']); balloon(26.500, 18.500, 2.600, ['#B49BFF', '#F28AB8']);
+    p.where((x, y) => y > 12 && y < 14 && Math.abs(x - 10.500) < 6.800, '#B0305A');
+  },
+  'Autumn fox'(p) {
+    p.sky(0, 30, ['#FFE3B0', '#FFD08A', '#FBB878', '#F09A6C']); p.oval(23, 8, 4, 4, '#FFF6EA');
+    for (const [x, w] of [[1, 2], [12, 1], [18, 2], [28, 2]]) p.rect(x, 9, w, 21, '#C97A5A'); // trees far away
+    p.poly([[0, 40], [0, 29], [8, 28], [18, 30], [30, 28], [30, 40]], '#B5533C'); p.poly([[0, 40], [0, 34], [12, 33], [30, 35], [30, 40]], '#8A3B36');
+    p.poly([[3, 34], [4.500, 26], [4, 10], [9, 10], [8.500, 26], [10, 34]], '#5A3B32'); p.rect(4, 11, 1, 20, '#7A4B3A'); p.line(8, 14, 13, 10, '#5A3B32'); p.line(4, 13, 0, 9, '#5A3B32'); // the tree
+    for (const [x, y, rx, ry, c] of [[4, 4, 8, 5, '#C9402F'], [12, 5, 6, 4, '#E4633A'], [2, 9, 4, 2.600, '#E4633A'], [14, 9, 3.500, 2, '#C9402F'], [5, 2, 5, 2.500, '#FF9F5A'], [11, 3.500, 3, 1.600, '#FFC15A'], [3, 6, 2.600, 1.400, '#FF9F5A']]) p.oval(x, y, rx, ry, c);
+    // the fox, sitting
+    p.oval(24.500, 33, 4.600, 3, '#E4633A'); p.oval(27, 31.500, 2.600, 3.200, '#E4633A'); p.oval(27.500, 28.800, 1.700, 1.700, '#FFF6EA');
+    p.poly([[14, 37], [15, 29], [17.500, 25], [21.500, 25], [24, 30], [24.500, 37]], '#E4633A'); p.poly([[17.500, 27], [21, 27], [20.500, 34], [18, 34]], '#FFF6EA');
+    p.rect(16, 34, 2, 3, '#4B2A2E'); p.rect(20, 34, 2, 3, '#4B2A2E'); p.oval(23.500, 35, 2.200, 2.200, '#C94F2C');
+    p.art(13, 15, 'o.........o oo.......oo oko.....oko okkoooookko ooooooooooo ooooooooooo okkoooookko wwkoooookww wwwwoookwww .wwwwkkwww. ..wwwkkww.. ....www....'.replace('okwww', 'owwww'), { o: '#F0763F', k: '#4B2A2E', w: '#FFF6EA' });
+    for (const [x, y, c] of [[2, 37, 0], [8, 36, 1], [11, 38, 2], [27, 37, 1], [5, 39, 1], [24, 39, 0], [18, 38, 2], [29, 35, 0], [1, 33, 2], [12, 31, 0], [10, 20, 1], [15, 13, 0], [27, 15, 1], [11, 26, 2], [22, 22, 0]]) { const k = ['#FFC15A', '#FF9F5A', '#C9402F'][c]; p.dot(x, y, k); p.dot(x + 1, y, k); }
   }
 };
 // ---- which squares of a piece are filled in the puzzle: some of its colours, changed square by square until it can be solved without guessing

@@ -5,7 +5,7 @@ test('Every nonogram picture is the right shape and can be solved without guessi
   A.deepEqual(bad, []);
 });
 test('Every mural piece can be solved without guessing, and stays as it was released', () => {
-  A.equal(PIECES.length, 48); A.equal(new Set(PIECES.map(p => p.key)).size, 48);
+  A.equal(PIECES.length, 72); A.equal(new Set(PIECES.map(p => p.key)).size, 72);
   for (const p of PIECES) { A.ok(p.art.length === 10 && p.art.every(r => r.length === 10 && [...r].every(c => /^#[0-9A-F]{6}$/.test(tint(c, p.pal)))), p.key); const c = Non.clues(p.art.map(r => [...r].map(c => filled(c) ? '#' : '.').join(''))); A.ok(Non.solve(c).done, p.key); A.ok([...c.rows, ...c.cols].every(l => l.length), p.key + ' has an empty line'); }
-  A.equal(require('node:crypto').createHash('sha1').update(JSON.stringify(PIECES.map(p => [p.key, p.art]))).digest('hex'), '912c864b586aec5c06009ec45978726f95375117');
+  A.equal(require('node:crypto').createHash('sha1').update(JSON.stringify(PIECES.map(p => [p.key, p.art]))).digest('hex'), '93b0d4779d97350a3eabc42d2d9dc6c50eb6f915');
 });
