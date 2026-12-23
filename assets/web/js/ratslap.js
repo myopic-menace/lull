@@ -37,15 +37,15 @@ function ratSlapView(el, app) {
   function changed() {
     G.cur = s; const id = ++turnNo; draw(); app.save(); if (s.winner >= 0) return over();
     const can = RatSlap.slappable(s); since = can ? performance.now() : 0;
-    if (can && !two) { const t = RatSlap.reaction(G.level, Math.random); if (t) foe(() => slap(1), t * 1000, id); }
+    if (can && !two) { const t = RatSlap.reaction(G.level, Math.random, G.pace); if (t) foe(() => slap(1), t * 1000, id); }
     if (s.due >= 0) foe(() => { s = RatSlap.collect(s); app.sfx('flip'); changed(); }, can ? 1900 : 1100, id);
     else if (!two && s.turn === 1) foe(() => { if (RatSlap.canPlay(s, 1)) play(1); }, can ? 1700 : 720, id);
-    if (!can && !two && s.pile.length > 1 && s.hands[1].length > 3 && Math.random() < { easy: .05, medium: .025, hard: .008 }[G.level]) foe(() => slap(1), 420, id); // now and then Bolt gets carried away
+    if (!can && !two && s.pile.length > 1 && s.hands[1].length > 3 && Math.random() < { easy: .05, medium: .025, match: .02, hard: .008 }[G.level]) foe(() => slap(1), 420, id); // now and then Bolt gets carried away
   }
   function play(w) { s = RatSlap.play(s, w); s.lastBy = w; note = null; app.sfx('card'); changed(); }
   function slap(w) {
     const why = RatSlap.slappable(s), ms = performance.now() - since, o = RatSlap.slap(s, w); if (!o) return;
-    const best = o.last === 'won' && !two && w === 0 && (!G.fast || ms < G.fast), took = `${(ms / 1000).toFixed(2)} seconds`; if (best) G.fast = Math.round(ms);
+    const best = o.last === 'won' && !two && w === 0 && (!G.fast || ms < G.fast), took = `${(ms / 1000).toFixed(2)} seconds`; if (best) G.fast = Math.round(ms); if (!two && why) G.pace = RatSlap.learn(G.pace, w === 0, ms);
     s = o; const h = q('.hand'); h.hidden = false; h.className = 'hand w' + w; h.innerHTML = SLAP_HAND; void h.offsetWidth; h.classList.add('go'); later(() => { h.hidden = true; }, 420);
     app.sfx('slap'); app.buzz(o.last === 'won' ? 'tap' : 'hit'); changed();
     if (s.winner < 0) say((me, other) => o.last === 'won' ? `${me === w ? 'You' : other} got the ${why}!${me === w ? ` ${took}${best && G.won + G.lost ? ', your fastest' : ''}` : ''}` : me === w ? 'Nothing there. You lose a card' : `${other} slapped too soon`);
@@ -64,7 +64,7 @@ function ratSlapView(el, app) {
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'again') restart();
     if (a === 'new') levelSheet(app, {
-      level: two ? 'two' : G.level, levels: [['easy', 'Bolt, relaxed', 'Slow to slap, and misses some'], ['medium', 'Bolt, quick', 'You have to pay attention'], ['hard', 'Bolt, lightning', 'Hardly ever misses'], ['two', 'Two players', 'Sit at the two ends of the phone']],
+      level: two ? 'two' : G.level, levels: [['easy', 'Bolt, relaxed', 'Slow to slap, and misses some'], ['medium', 'Bolt, quick', 'You have to pay attention'], ['hard', 'Bolt, lightning', 'Hardly ever misses'], ['match', 'Bolt, your match', 'Learns how fast you are and keeps up'], ['two', 'Two players', 'Sit at the two ends of the phone']],
       note: `<p class="rules"><b>Slap</b> when two cards match, or match with one card between them. Slap wrong and you lose a card.</p><p class="rules"><b>Jack, queen, king, ace:</b> the other player gets 1, 2, 3 or 4 chances to play one too, or you take the pile.</p><p class="rules">Take every card to win.${G.won + G.lost ? ` You’ve won ${G.won} and lost ${G.lost} against Bolt.` : ''}${G.fast ? ` Your fastest slap took ${(G.fast / 1000).toFixed(2)} seconds.` : ''}</p>`,
       more: () => `<h2 class="h2">Slap on these too</h2>${[['ends', 'Top and bottom', 'The new card matches the first one in the pile'], ['ten', 'Tens', 'Two cards that add up to ten'], ['marry', 'Marriage', 'A king and a queen together']].map(([k, t, d]) => switchRow(k, t, d, G.rules[k])).join('')}<p class="rules">These start with the next game.</p>`,
       tap(k) { G.rules[k] = !G.rules[k]; app.save(); },

@@ -49,8 +49,11 @@
     return o;
   }
   // The computer: how long it takes to slap in seconds, or 0 if it misses this one.
+  // match: Bolt keeps up with you. pace is about how long your own slaps take, in milliseconds.
   const LEVELS = { easy: [.95, .35, .25], medium: [.68, .22, .1], hard: [.46, .14, .03] };
-  function reaction(level, rnd) { const [mid, spread, miss] = LEVELS[level]; return rnd() < miss ? 0 : Math.max(.22, mid + (rnd() + rnd() - 1) * spread); }
-  const api = { deal, slappable, canPlay, play, collect, slap, reaction, LEVELS };
+  function reaction(level, rnd, pace = 800) { const [mid, spread, miss] = level === 'match' ? [pace / 1000, pace / 3500, .05] : LEVELS[level]; return rnd() < miss ? 0 : Math.max(.22, mid + (rnd() + rnd() - 1) * spread); }
+  // After every race for a pile: a win teaches Bolt how fast you were, a loss slows it down a little. So it settles where you win about half.
+  const learn = (pace, won, ms) => Math.round(Math.max(280, Math.min(1800, won ? pace + (Math.min(ms, 2500) - pace) * .22 : pace * 1.05)));
+  const api = { learn, deal, slappable, canPlay, play, collect, slap, reaction, LEVELS };
   if (typeof module !== 'undefined') module.exports = api; else root.RatSlap = api;
 })(this);
