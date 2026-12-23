@@ -81,10 +81,11 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     view?.stop(); view = null; where = g; guard(0, 0);
     const box = $('game'); box.hidden = g === 'home'; $('home').hidden = g !== 'home';
     window.LullNative?.play?.(g === 'fly' || g === 'run');
-    if (g === 'home') { box.innerHTML = ''; home(); return; }
+    if (g === 'home') { $('around').hidden = true; box.innerHTML = ''; home(); return; }
     const w = innerWidth, h = innerHeight; k = Math.min(w / 412, h / 700);
     Object.assign(app, { k, h: Math.round(h / k), top: top / k, bottom: bottom / k });
-    box.className = 'game g-' + g; box.style.cssText = `height:${app.h}px;left:${(w - 412 * k) / 2}px;transform:scale(${k});--top:${Math.max(app.top, 20)}px;--bottom:${app.bottom}px`;
+    const aside = w > 412 * k + 2; $('around').hidden = !aside; $('around').className = g === 'fly' ? data.fly.world : g;
+    box.className = `game g-${g}${aside ? ' aside' : ''}`; box.style.cssText = `height:${app.h}px;left:${(w - 412 * k) / 2}px;transform:scale(${k});--top:${Math.max(app.top, 20)}px;--bottom:${app.bottom}px`;
     try { view = GAMES[g](box, app); }
     catch (e) { // a saved game that can't be read must never lock you out: forget it and start a new one
       console.warn('Lull could not open ' + g, e); const s = app.daily ? data.daily.games : data[g];
