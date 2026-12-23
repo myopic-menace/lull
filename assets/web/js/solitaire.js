@@ -151,12 +151,14 @@ function solitaireView(el, app) {
   // Drag, or tap to send a card where it fits.
   let d = null;
   const inside = ([a, b, w, h], x, y) => x > a && x < a + w && y > b && y < b + h, targets = K.targets || [...K.slots.map(k => k[0]).filter(id => id.length > 1 && id !== 's' && id !== 'w')];
+  // The card that lies there. One still flying past doesn't catch the tap, so quick play works.
+  const cardAt = (x, y) => at.reduce((best, a, c) => inside([a.x, a.y, W, H], x, y) && (best < 0 || a.z >= at[best].z) ? c : best, -1);
   tbl.onpointerdown = e => {
     if (cur.done || d) return;
     const [x, y] = unit(el, e);
     if (K.stockAt && inside(K.stockAt(), x, y)) return void deck();
-    const t = e.target.closest('.card'); if (!t) return;
-    const c = +t.dataset.c, { id, i } = at[c], pl = S.pile(s, id), n = pl.length - i;
+    const c = cardAt(x, y); if (c < 0) return;
+    const { id, i } = at[c], pl = S.pile(s, id), n = pl.length - i;
     if (!S.canLift(s, id, n)) { if (at[c].up && id[0] === 't') { app.sfx('no'); shake([c]); } return; }
     d = { p: e.pointerId, id, n, list: pl.slice(i), x, y, moved: false }; tbl.setPointerCapture(e.pointerId);
   };
