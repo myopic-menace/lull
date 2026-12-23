@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hold the app icon to go straight to one of these. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="today" android:icon="@mipmap/sc_today" android:shortcutShortLabel="@string/sc_today">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.ev.lull" android:targetClass="com.ev.lull.MainActivity" android:data="lull:today" />
+  </shortcut>
+  <shortcut android:shortcutId="sol" android:icon="@mipmap/sc_sol" android:shortcutShortLabel="@string/sc_sol">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.ev.lull" android:targetClass="com.ev.lull.MainActivity" android:data="lull:sol" />
+  </shortcut>
+  <shortcut android:shortcutId="mines" android:icon="@mipmap/sc_mines" android:shortcutShortLabel="@string/sc_mines">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.ev.lull" android:targetClass="com.ev.lull.MainActivity" android:data="lull:mines" />
+  </shortcut>
+  <shortcut android:shortcutId="fly" android:icon="@mipmap/sc_fly" android:shortcutShortLabel="@string/sc_fly">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.ev.lull" android:targetClass="com.ev.lull.MainActivity" android:data="lull:fly" />
+  </shortcut>
+</shortcuts>

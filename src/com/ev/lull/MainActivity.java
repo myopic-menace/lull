@@ -1,6 +1,7 @@
 package com.ev.lull;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -38,6 +39,7 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WebView web;
     private boolean ready;
+    private String wanted; // the game a shortcut asked for
     private int top, bottom, guardTop, guardBottom;
 
     @Override
@@ -82,7 +84,28 @@ public class MainActivity extends Activity {
                 public void onBackInvoked() { back(); }
             });
         }
+        if (saved == null) want(getIntent());
         web.loadUrl(ORIGIN + "/app/index.html");
+    }
+
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        want(in);
+        openWanted();
+    }
+
+    /** A shortcut on the app icon names a game as "lull:sol". The page only opens games it knows. */
+    private void want(Intent in) {
+        Uri u = in == null || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 ? null : in.getData();
+        String g = u != null && "lull".equals(u.getScheme()) ? u.getSchemeSpecificPart() : null;
+        wanted = g != null && g.matches("[a-z]{1,12}") ? g : null;
+    }
+
+    private void openWanted() {
+        if (!ready || web == null || wanted == null) return;
+        web.evaluateJavascript("window.Lull&&Lull.start('" + wanted + "')", null);
+        wanted = null;
     }
 
     private void pushInsets() {
@@ -182,6 +205,7 @@ public class MainActivity extends Activity {
         public void onPageFinished(WebView view, String url) {
             ready = true;
             pushInsets();
+            openWanted();
         }
 
         @Override

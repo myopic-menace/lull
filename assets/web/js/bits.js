@@ -1,5 +1,6 @@
 // Shared by the board games: icons, the numbers on top, the bar of buttons, the clock, the box at the end, the sheet for a new game.
 const IC = {
+  zoom: 'M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L20.500 20.500M7.500 10.500h6M10.500 7.500v6',
   back: 'M15 5l-7 7 7 7', new: 'M12 5v14M5 12h14', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.400-1.600 1-2.100A6 6 0 0 0 12 3z',
   pen: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', wipe: 'M20 20H9l-5-5 9-10 7 7-7 8M8 10l7 7', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7', drop: 'M5 6l7 7 7-7M5 13l7 7 7-7', turn: 'M19 12a7 7 0 1 1-2.500-5.400M19 4v4h-4',
   flag: 'M6 21V4l12 5-12 5', check: 'M5 12.500l4.500 4.500L19 7.500', wand: 'M5 19L15 9M14 4v3M19 9h-3M18.500 4.500L16.500 6.500M10 4l.5 1.500M20 14l-1.500-.5', fill: 'M5 5h14v14H5z', cross: 'M6 6l12 12M18 6L6 18', magnet: 'M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v8a2 2 0 0 0 4 0V4M6 4h4M14 4h4', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', more: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5'

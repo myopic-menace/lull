@@ -100,6 +100,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   window.Lull = {
     insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) show(where); },
     back() { if (!$('sheet').hidden) { closeSheet(); return true; } if (where === 'home') return false; if (view?.pause?.()) return true; goHome(); return true; },
+    start(g) { if (g !== 'today' && !Object.hasOwn(GAMES, g)) return; closeSheet(); if (where === g && !app.daily) return; if (g === 'today') { goHome(); daily(); } else open(g); }, // from a shortcut on the app icon
     sleep() { view?.pause?.(); save(); Sound.sleep(); },
     get view() { return view; }, data, open
   };
