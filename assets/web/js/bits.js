@@ -21,9 +21,9 @@ function allNumbers(d) {
   const n = x => x.toLocaleString(), wins = (g, name) => g?.played ? [[name, `${n(g.won)} of ${n(g.played)} won${g.time ? `, best ${mmss(g.time)}` : ''}`]] : [], s = d.sol.stats, out = [];
   const add = (t, l) => { l = l.filter(Boolean); if (l.length) out.push([t, l]); }, some = (v, t, x) => v ? [t, x ?? n(v)] : null;
   const row = dailyRow(d.daily.done, dayNumber()); add('Today’s puzzles', [some(row.days, 'Days played'), some(row.now, 'Days in a row'), some(row.best, 'Longest row')]);
-  add('Solitaire', [...wins(s[1], 'Draw one'), ...wins(s[3], 'Draw three'), ...wins(s.fc, 'FreeCell'), ...wins(s.s1, 'Spider, one suit'), ...wins(s.s2, 'Spider, two suits'), ...wins(s.s4, 'Spider, four suits'), ...wins(s.tp, 'TriPeaks'), ...wins(s.py, 'Pyramid')]);
+  add('Solitaire', [...wins(s[1], 'Draw one'), ...wins(s[3], 'Draw three'), ...wins(s.fc, 'FreeCell'), ...wins(s.s1, 'Spider, one suit'), ...wins(s.s2, 'Spider, two suits'), ...wins(s.s4, 'Spider, four suits'), ...wins(s.tp, 'TriPeaks'), ...wins(s.py, 'Pyramid'), ...wins(s.yk, 'Yukon'), ...wins(s.gf, 'Golf')]);
   add('Nonogram', [some(Object.keys(d.nono.solved).length, 'Pictures', `${Object.keys(d.nono.solved).length} of ${Pictures.LIST.length}`), some(d.nono.patterns, 'Patterns')]);
-  add('Sudoku', SUDOKU_LEVELS.flatMap(([k, t]) => wins(d.sudoku.stats[k], t))); add('Minesweeper', MINE_LEVELS.flatMap(([k, t]) => wins(d.mines.stats[k], t)));
+  add('Sudoku', SUDOKU_KINDS.flatMap(([kind, name]) => SUDOKU_LEVELS.flatMap(([k, t]) => wins(d.sudoku.stats[sudokuKey(k, kind)], kind === 'classic' ? t : `${name}, ${t.toLowerCase()}`)))); add('Minesweeper', MINE_LEVELS.flatMap(([k, t]) => wins(d.mines.stats[k], t)));
   add('Flyer', [...Object.entries(FLY_WORLDS).map(([k, t]) => some(d.fly.best[k], `${t}, best`)), some(d.fly.flights, 'Flights'), some(d.fly.passed, 'Gates passed')]);
   add('Rooftop Dash', [some(d.run.best, 'Best', n(d.run.best) + ' m'), some(d.run.runs, 'Runs'), some(d.run.metres, 'All together', n(d.run.metres) + ' m'), some(d.run.gems, 'Gems')]);
   add('2048', [some(d.twos.best, 'Best'), some(d.twos.top, 'Highest tile'), ...[3, 5].map(k => some(d.twos.boards[k]?.best, `Best, ${k} by ${k}`)), some(d.twos.games, 'Games')]);
@@ -31,9 +31,9 @@ function allNumbers(d) {
   add('Rat Slap', [d.slap.won + d.slap.lost ? ['Against Bolt', `${n(d.slap.won)} won, ${n(d.slap.lost)} lost`] : null, some(d.slap.bestRow, 'Best streak'), some(d.slap.fast, 'Fastest slap', (d.slap.fast / 1000).toFixed(2) + ' s')]);
   return out.length ? out : [['Nothing yet', [['Play a game and it shows up here', '']]]];
 }
-function endBox(el, title, text, label = 'Play again') {
+function endBox(el, title, text, label = 'Play again', other = '') { // other: [what it does, its words], a second button
   el.querySelector('.winbox')?.remove();
-  const d = document.createElement('div'); d.className = 'winbox glass'; d.innerHTML = `<p class="h2">${title}</p><p>${text}</p><button class="pill" data-a="again">${label}</button>`; el.append(d);
+  const d = document.createElement('div'); d.className = 'winbox glass'; d.innerHTML = `<p class="h2">${title}</p><p>${text}</p><button class="pill" data-a="again">${label}</button>${other ? `<button class="pill plain" data-a="${other[0]}">${other[1]}</button>` : ''}`; el.append(d);
 }
 // Says why, over the bottom of the screen. The button does it for you; a tap anywhere else puts the card away.
 function hintCard(el, app, text, label, act, gone) {
@@ -46,16 +46,20 @@ function hintCard(el, app, text, label, act, gone) {
 }
 const switchRow = (k, t, d, on) => `<button class="line" role="switch" data-o="${k}" aria-checked="${!!on}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
 // levels: [[key, name, small print]]. go(level) starts a new game. more: rows of its own, and what a tap on one does.
-function levelSheet(app, { levels, level, nums, go, note = '', more, tap }) {
+// kinds: [[key, name, how it plays]] for a game that comes in several; levels is then a function of the kind, and go gets it too.
+function levelSheet(app, { levels: all, level, nums, go, note = '', more, tap, kinds, kind }) {
   let on = level;
-  const draw = () => app.sheet(`<h2 class="h2">New game</h2>${nums ? `<div class="nums">${nums(on).map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>` : ''}<div role="radiogroup">${levels.map(([k, t, d]) => `<button class="line" role="radio" data-l="${k}" aria-checked="${k === on}"><span><b>${t}</b><small>${d}</small></span><i class="dot"></i></button>`).join('')}</div>${note}<button class="pill wide" data-n="1">Start</button>${more ? more() : ''}`, e => {
+  const pick = () => kinds ? `<div class="seg">${kinds.map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div><p class="rules">${kinds.find(k => k[0] === kind)[2]}</p>` : '';
+  const draw = () => { const levels = kinds ? all(kind) : all; app.sheet(`<h2 class="h2">New game</h2>${pick()}${nums ? `<div class="nums">${nums(on, kind).map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>` : ''}<div role="radiogroup">${levels.map(([k, t, d]) => `<button class="line" role="radio" data-l="${k}" aria-checked="${k === on}"><span><b>${t}</b><small>${d}</small></span><i class="dot"></i></button>`).join('')}</div>${note}<button class="pill wide" data-n="1">Start</button>${more ? more() : ''}`, e => {
+    const k = e.target.closest('[data-k]')?.dataset.k; if (k) { kind = k; app.sfx('tap'); draw(); }
     const o = e.target.closest('[data-o]')?.dataset.o; if (o) { app.sfx('tap'); if (tap(o) !== false) draw(); }
     const l = e.target.closest('[data-l]')?.dataset.l; if (l) { on = l; app.sfx('tap'); draw(); }
-    if (e.target.closest('[data-n]')) { app.closeSheet(); go(on); }
-  });
+    if (e.target.closest('[data-n]')) { app.closeSheet(); go(on, kind); }
+  }); };
   draw();
 }
 // How often a level was won, and the best time. Used by Sudoku and Minesweeper.
 const levelStats = (save, l) => save.stats[l] = save.stats[l] || { played: 0, won: 0, time: 0 };
 const levelNums = save => l => { const g = levelStats(save, l); return [[g.won, 'Won'], [g.played ? Math.round(100 * g.won / g.played) + '%' : '0%', 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time']]; };
-function levelWon(save, l, t) { const g = levelStats(save, l), best = g.time && t < g.time; g.played++; g.won++; if (!g.time || best) g.time = t; return best ? 'Your fastest win' : 'You won'; }
+// helped: something was taken back on the way, so it counts as won but the time doesn't.
+function levelWon(save, l, t, helped) { const g = levelStats(save, l), best = !helped && g.time && t < g.time; g.played++; g.won++; if (!helped && (!g.time || best)) g.time = t; return best ? 'Your fastest win' : 'You won'; }

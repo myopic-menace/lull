@@ -1,6 +1,17 @@
 // Nonogram, rose on night. Pictures to uncover in three sizes, and endless patterns. A solved picture shows its colours.
 const NONO_SIZES = [[5, 'Small'], [10, 'Medium'], [15, 'Large']];
 const pictureArt = p => `<svg viewBox="0 0 ${p.size} ${p.size}" aria-hidden="true">${p.art.map((r, y) => [...r].map((c, x) => c === '.' ? '' : `<path d="M${x} ${y}h1.030v1.030h-1.030z" fill="${Pictures.tint(c)}"/>`).join('')).join('')}</svg>`;
+// Why the marked squares are certain, in plain words.
+function nonoWhy({ kind, clue, v, how, cells }) {
+  const line = kind === 'row' ? 'row' : 'column', nums = `<b>${clue.join(' ')}</b>`, these = cells.length > 1 ? 'these squares' : 'this square', are = cells.length > 1 ? 'are' : 'is';
+  return {
+    full: `This ${line} already has all its squares, so the rest stay empty.`,
+    fit: clue.length < 2 ? `A group of ${nums} fills this whole ${line}.` : `${nums} with one gap between groups fills this whole ${line}. There is only one way.`,
+    one: `Slide the group of ${nums} from one end of this ${line} to the other. It covers ${these} every time.`,
+    reach: `The group of ${nums} can’t reach ${these} and still fit, so ${cells.length > 1 ? 'they stay' : 'it stays'} empty.`,
+    any: v === 1 ? `However you fit ${nums} in this ${line}, ${these} ${are} always filled.` : `However you fit ${nums} in this ${line}, ${these} ${are} never filled.`
+  }[how];
+}
 function nonogramView(el, app) {
   const S = app.data.nono, box = app.slot(S);
   function begin(p) { // a picture, or nothing for a made-up pattern
@@ -49,10 +60,13 @@ function nonogramView(el, app) {
   };
   el.onpointerup = el.onpointercancel = e => { if (paint?.id === e.pointerId) paint = null; };
   function hint() {
-    const wrong = G.g.flat().findIndex((v, i) => v && (v === 1) !== Pictures.filled(G.art[(i / N) | 0][i % N])); keep(); let at;
-    if (wrong >= 0) { at = wrong; G.g[(wrong / N) | 0][wrong % N] = 0; app.say('That square was wrong'); app.sfx('no'); }
-    else { const h = Nonogram.hint(c, G.g); if (!h) return; at = h.y * N + h.x; G.g[h.y][h.x] = h.v; app.sfx('point'); }
-    after(G.g[(at / N) | 0][at % N] === 1); const d = cells[at].parentElement; d.classList.add('glowc'); setTimeout(() => d.classList.remove('glowc'), 1200);
+    const wrong = G.g.flat().findIndex((v, i) => v && (v === 1) !== Pictures.filled(G.art[(i / N) | 0][i % N])); 
+    const h = wrong < 0 && Nonogram.reason(c, G.g); if (wrong < 0 && !h) return;
+    const show = wrong >= 0 ? [wrong] : h.cells.map(([x, y]) => y * N + x), at = h ? q(`#${h.kind === 'row' ? 'rc' : 'cc'}${h.at}`) : null, glow = on => { show.forEach(i => cells[i].parentElement.classList.toggle('glowc', on)); at?.classList.toggle('lit', on); };
+    glow(true); app.sfx(h ? 'point' : 'no');
+    hintCard(el, app, h ? nonoWhy(h) : 'This square is wrong.', h ? (h.v === 1 ? 'Fill' : 'Mark') + (show.length > 1 ? ' them' : ' it') : 'Clear it', () => {
+      keep(); show.forEach(i => { G.g[(i / N) | 0][i % N] = h ? h.v : 0; }); app.sfx(h?.v === 1 ? 'mark' : 'slip'); after(h?.v === 1);
+    }, () => glow(false));
   }
   function pictures() {
     const l = Pictures.LIST.filter(p => p.size === S.size);

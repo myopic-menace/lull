@@ -5,8 +5,8 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0 },
     sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {} },
     twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, games: 0, lines: 0 },
-    slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, rules: {} },
-    nono: { cur: null, size: 10, solved: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
+    slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, pace: 900, rules: {} },
+    nono: { cur: null, size: 10, solved: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
   try { // take what was saved, keep the shape above
     const o = JSON.parse(localStorage.getItem(KEY)) || {};
     for (const k of ['sound', 'buzz']) if (typeof o[k] === 'boolean') data[k] = o[k];
@@ -14,6 +14,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     const take = (to, from) => { for (const k in from) if (!(k in to) || same(to[k], from[k])) to[k] = k === 'opts' ? take(to[k], from[k]) : from[k]; return to; };
     for (const k of [...Object.keys(GAMES), 'daily']) take(data[k], o[k]);
     if (!TWOS_SIZES.some(z => z[0] === data.twos.size)) data.twos.size = 4; if (!BLOCK_MODES.some(m => m[0] === data.blocks.mode)) data.blocks.mode = 'classic';
+    if (!SUDOKU_KINDS.some(k => k[0] === data.sudoku.kind)) data.sudoku.kind = 'classic';
     if (!SOL_NAMES[data.sol.kind]) data.sol.kind = 'klondike';
     if (!FLY_WORLDS[data.fly.world]) data.fly.world = 'sub'; if (!RUNNERS[data.run.hero]) data.run.hero = 'fox';
   } catch (e) { /* start fresh */ }
@@ -21,7 +22,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* storage is full */ } };
   const sfx = n => { if (data.sound) Sound.play(n); };
   const buzz = n => { if (data.buzz) window.LullNative?.buzz(n); };
-  const say = t => { $('say').textContent = t; $('say').classList.toggle('up', where === 'run' || where === 'fly'); $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), 2400); };
+  const say = t => { if (!t) return $('say').classList.remove('on'); $('say').textContent = t; $('say').classList.toggle('up', where === 'run' || where === 'fly'); $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), 2400); };
   const best = o => Math.max(0, ...Object.values(o));
 
   // ---- the opening screen

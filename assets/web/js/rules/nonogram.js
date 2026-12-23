@@ -37,6 +37,20 @@
     const a = from(clue, cells), b = from([...clue].reverse(), [...cells].reverse()); return clue.map((_, i) => i < a || i >= clue.length - b);
   }
   const hint = (c, g) => { for (let y = 0; y < g.length; y++) { const l = line(c.rows[y], g[y]); if (l) { const x = l.findIndex((v, i) => v && !g[y][i]); if (x >= 0) return { x, y, v: l[x] }; } } for (let x = 0; x < g[0].length; x++) { const l = line(c.cols[x], g.map(r => r[x])); if (l) { const y = l.findIndex((v, i) => v && !g[i][x]); if (y >= 0) return { x, y, v: l[y] }; } } return null; };
+  // What can be worked out next, and from which line: { row or col, at, v, cells: [[x, y]], how }. Lines that need the least thought come first.
+  // how: 'full' all its squares are found, 'fit' its groups only just fit, 'one' a single group that has to cover the middle, 'reach' too far from any group, 'any' true in every way to fill the line.
+  function reason(c, g) {
+    const found = []; let at = 0;
+    for (const [kind, clues, get] of [['row', c.rows, i => g[i]], ['col', c.cols, i => g.map(r => r[i])]]) clues.forEach((k, i) => {
+      const now = get(i), l = line(k, now); if (!l) return; const fresh = l.map((v, j) => v && !now[j] ? v : 0), n = now.length, need = k.reduce((a, b) => a + b, 0) + k.length - 1; at++;
+      for (const v of [1, 2]) {
+        const cells = fresh.flatMap((x, j) => x === v ? [j] : []); if (!cells.length) continue;
+        const how = v === 2 && lineDone(k, now) ? 'full' : v === 1 && need === n ? 'fit' : k.length === 1 ? (v === 1 ? 'one' : 'reach') : 'any';
+        found.push({ kind, at: i, v, how, clue: k, cells: cells.map(j => kind === 'row' ? [j, i] : [i, j]), cost: { full: 0, fit: 1, one: 2, reach: 3, any: 4 }[how] * 100 + (how === 'any' ? n - need + k.length * 2 : 0) - cells.length });
+      }
+    });
+    return found.sort((a, b) => a.cost - b.cost)[0] || null;
+  }
   // An endless supply: mirrored random shapes that can be solved without guessing.
   function make(size, rnd) {
     for (;;) {
@@ -46,6 +60,6 @@
       const c = clues(pic); if (c.rows.every(r => r.length) && c.cols.every(r => r.length) && [...c.rows, ...c.cols].reduce((n, l) => n + l.length, 0) >= size * (size > 5 ? 4 : 2.8) && solve(c).done) return pic; // several clues to a line, so it takes some thought
     }
   }
-  const api = { clues, line, solve, solved, lineDone, doneClues, hint, make };
+  const api = { clues, line, solve, solved, lineDone, doneClues, hint, reason, make };
   if (typeof module !== 'undefined') module.exports = api; else root.Nonogram = api;
 })(this);

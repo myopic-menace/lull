@@ -7,7 +7,7 @@ const MINE_LEVELS = [['easy', 'Easy', '8 by 10, 10 mines'], ['medium', 'Medium',
 function minesView(el, app) {
   const S = app.data.mines, box = app.slot(S), blank = l => ({ ...Mines.blank(l), t: 0 });
   const dawn = () => { const r = dailyRandom(app.daily, 'mines'); return { ...Mines.open(Mines.blank('medium'), 75, r), t: 0 }; }; // today's field starts open, so it is the same for everyone
-  let s = box.cur && (app.daily ? box.cur.won || box.cur.hit < 0 : !box.cur.won && box.cur.hit < 0) ? { ...box.cur, near: Mines.blank(box.cur.level).near } : app.daily ? dawn() : blank(S.level), flagging = false, left = false, timers = [], p = null, was = [], glide = 0;
+  let s = box.cur && (app.daily ? box.cur.won || box.cur.hit < 0 : !box.cur.won && box.cur.hit < 0) ? { ...box.cur, near: Mines.blank(box.cur.level).near } : app.daily ? { ...dawn(), t: box.cur?.t || 0 } : blank(S.level), flagging = false, left = false, timers = [], p = null, was = [], glide = 0;
   const top = barTop(app) + 58, room = footTop(app) - top - 46, W = s.w, big = Mines.BIG.includes(s.level), whole = Math.min(390 / W, room / s.h); // whole: a square's size when all of the field fits
   let c = big ? 37 : whole; const w = big ? 412 : c * W, h = big ? room : c * s.h, y = top + Math.max(0, (room - h) * .4);
   const pic = m => `<svg viewBox="0 0 32 32">${m}</svg>`, later = (f, ms) => timers.push(setTimeout(f, ms));
@@ -48,22 +48,28 @@ function minesView(el, app) {
   }
   const store = () => { if (left) return; if (mv) S.view = { l: s.level, c, x: mv.scrollLeft, y: mv.scrollTop }; const { near, ...o } = s; box.cur = o; app.save(); }; // near is worked out again
   // What changed opens outward from your finger.
-  const ripple = i => { if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; const bad = s.hit >= 0; cells.forEach((d, j) => { if (was[j] === seen[j]) return; const far = Math.hypot(j % W - i % W, ((j / W) | 0) - ((i / W) | 0)); if (far) d.animate(bad ? [{ transform: 'scale(.3)' }, { transform: 'scale(1.15)', offset: .7 }, { transform: 'none' }] : [{ background: '#7482B4', color: 'transparent' }, { background: '#7482B4', color: 'transparent', offset: .3 }, {}], { duration: bad ? 260 : 220, delay: Math.min(900, far * (bad ? 55 : 24)), fill: 'backwards' }); }); };
+  const ripple = i => { if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; cells.forEach((d, j) => { if (was[j] === seen[j]) return; const far = Math.hypot(j % W - i % W, ((j / W) | 0) - ((i / W) | 0)); if (far) d.animate([{ background: '#7482B4', color: 'transparent' }, { background: '#7482B4', color: 'transparent', offset: .3 }, {}], { duration: 220, delay: Math.min(900, far * 24), fill: 'backwards' }); }); };
   function draw() {
     was = [...seen]; const end = s.hit >= 0;
     cells.forEach((d, i) => {
-      const o = s.open[i], f = s.flag[i], m = s.mines?.[i], k = o ? 'open n' + s.count[i] : i === s.hit ? 'hit m' : end && m && !f ? 'm' : f ? (end && !m ? 'f wrong' : 'f') : ''; if (seen[i] === k) return; seen[i] = k;
+      const o = s.open[i], f = s.flag[i], k = o ? 'open n' + s.count[i] : i === s.hit ? 'hit m' : f ? 'f' : ''; if (seen[i] === k) return; seen[i] = k;
       d.className = k; d.innerHTML = o ? s.count[i] || '' : k.endsWith('m') ? pic(MINE_ART.mine) : f ? pic(MINE_ART.flag) : '';
     });
     q('#lf').textContent = s.n - s.flag.filter(Boolean).length; q('[data-a=mode]').classList.toggle('on', flagging); q('.tip').textContent = s.won || end ? '' : mv && c < 26 ? 'Tap a spot to go there' : flagging ? 'Tap to put down a flag' : 'Tap to open, hold to put down a flag';
   }
   const flag = i => { const o = Mines.mark(s, i); if (o === s) return; s = { ...o, t: s.t }; app.sfx('mark'); app.buzz('tap'); draw(); store(); };
+  // The other mines stay hidden after a wrong tap, so that taking it back is still a fair game.
   function tap(i) {
     if (s.won || s.hit >= 0) return; if (flagging && !s.open[i]) return flag(i);
     const o = s.open[i] ? Mines.around(s, i) : Mines.open(s, i, Math.random); if (o === s) return;
     s = o; draw(); ripple(i); store(); app.sfx(s.hit >= 0 ? 'hit' : 'dig');
-    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t); app.save(); app.sfx('win'); app.buzz('win'); later(() => endBox(el, t, `Cleared in ${mmss(s.t)}`, app.daily ? 'Back to today' : 'Play again'), 700); }
-    if (s.hit >= 0) { if (!app.daily) levelStats(S, s.level).played++; app.save(); app.buzz('hit'); later(() => endBox(el, 'That was a mine', 'It happens', 'Try again'), 1500); }
+    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => endBox(el, t, `Cleared in ${mmss(s.t)}`, app.daily ? 'Back to today' : 'Play again'), 700); }
+    if (s.hit >= 0) { if (!app.daily) levelStats(S, s.level).played++; app.save(); app.buzz('hit'); later(() => endBox(el, 'That was a mine', 'It happens', 'Try again', ['back', 'Take it back']), 700); }
+  }
+  // One slip needn't end a long game: the field goes back to how it was before the tap. It can still be won, but not in a best time.
+  function takeBack() {
+    if (s.hit < 0) return; const i = s.hit; el.querySelector('.winbox')?.remove(); timers.forEach(clearTimeout); s = { ...s, hit: -1, back: (s.back || 0) + 1, flag: s.flag.map((f, j) => f || j === i) };
+    if (!app.daily) { const g = levelStats(S, s.level); g.played = Math.max(0, g.played - 1); } app.sfx('mark'); draw(); store(); app.say('The mine has a flag now');
   }
   el.onpointerdown = e => { const i = e.target.closest('[data-c]')?.dataset.c; clearTimeout(p?.t); p = i === undefined ? null : { i: +i, x: e.clientX, y: e.clientY, t: setTimeout(() => { const k = p?.i; p = null; if (k !== undefined && !closer(k)) flag(k); }, 320) }; };
   el.onpointermove = e => { if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 14) { clearTimeout(p.t); p = null; } };
@@ -83,7 +89,7 @@ function minesView(el, app) {
   }
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'mode') { flagging = !flagging; app.sfx('tap'); draw(); } if (a === 'zoom') { size(c < CLOSE - 6 ? CLOSE : whole); app.sfx('tap'); draw(); } if (a === 'hint') hint(); if (a === 'again') start(s.level); if (a === 'home') app.home();
+    if (a === 'mode') { flagging = !flagging; app.sfx('tap'); draw(); } if (a === 'zoom') { size(c < CLOSE - 6 ? CLOSE : whole); app.sfx('tap'); draw(); } if (a === 'hint') hint(); if (a === 'again') start(s.level); if (a === 'back') takeBack(); if (a === 'home') app.home();
     if (a === 'new') levelSheet(app, { levels: MINE_LEVELS, level: S.level, nums: levelNums(S), go: start, note: '<p class="rules">A number says how many mines touch it, corners too. Open every square without one. Tap a number with all its flags down to open the rest around it.</p>' });
   };
   draw(); if (s.won) endBox(el, 'Puzzle solved', `Cleared in ${mmss(s.t)}`, 'Back to today'); const off = clockFor(el, app, () => s, () => s.mines && s.hit < 0 && !s.won);
