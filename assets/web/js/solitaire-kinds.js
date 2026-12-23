@@ -1,6 +1,8 @@
-// The three kinds of Solitaire, as the table in solitaire.js needs them: how to deal, where every card lies, and what a tap or a hint does.
-const SOL_NAMES = { klondike: 'Klondike', freecell: 'FreeCell', spider: 'Spider' };
+// The kinds of Solitaire, as the table in solitaire.js needs them: how to deal, where every card lies, and what a tap or a hint does.
+const SOL_NAMES = { klondike: 'Klondike', freecell: 'FreeCell', spider: 'Spider', tripeaks: 'TriPeaks', pyramid: 'Pyramid' };
 const spiderSure = suits => SPIDER_DEALS[suits].length >= 40; // enough deals known to be winnable to deal only those
+const s28 = f => [...Array(28).keys()].map(f);
+const provenDeal = l => { const n = Math.floor(Math.random() * l.length); let seed = 0; for (let i = 0; i <= n; i++) seed += parseInt(l[i], 36); return seed; }; // the lists hold the steps from one deal to the next
 const SOL_KINDS = {
   klondike(app, g) {
     const S = Solitaire, W = 52, H = 74, x = i => 8 + i * 57.300, top = i => i === 's' ? x(0) : i === 'w' ? x(1) : x(3 + +i[1]), tab = g.y + 96;
@@ -50,6 +52,38 @@ const SOL_KINDS = {
       },
       hint: s => S.hint(s),
       win: s => { const o = []; for (let i = 0; i < 13; i++) for (let j = 0; j < 8; j++) o.push([s.f[j][i], x(0) + j * 21]); return o; }
+    };
+  },
+  tripeaks(app, g) {
+    const S = TriPeaks, W = 39, H = 55.500, at = i => 3 + i * 40.700, step = Math.min(46, (g.foot - g.y - 2 * H - 40) / 3), low = Math.max(0, g.foot - g.y - 3 * step - 2 * H - 80) * .35, topY = g.y + 20 + low, deckY = Math.min(g.foot - H - 8, topY + 3 * step + H + 60), mid = 206 - W / 2;
+    const x = i => at(i < 3 ? 3 * i + 1.500 : i < 9 ? 3 * ((i - 3) >> 1) + (i - 3) % 2 + 1 : i < 18 ? i - 8.500 : i - 18), y = i => topY + step * (i < 3 ? 0 : i < 9 ? 1 : i < 18 ? 2 : 3);
+    return {
+      S, W, H, n: 52, face: c => cardFaceSmall(c / 13 | 0, c % 13), cols: 10, third: ['Streak', s => s.chain], statKey: () => 'tp', points: true,
+      deal: c => S.deal(c.seed, Solitaire.random), pick: () => ({ seed: provenDeal(PEAKS_DEALS.tripeaks) }),
+      stock: s => S.draw(s), noStock: () => 'No cards left in the deck', stuck: s => !S.moves(s).length && !S.draw(s), stuckSay: 'No moves left. Undo, or start a new game',
+      slots: [['s', mid - 60, deckY, ''], ['w', mid, deckY, '']], targets: ['w'], stockAt: () => [0, deckY - 12, mid - 8, H + 24],
+      place(s, put) {
+        s.t.forEach((p, i) => p.forEach(c => put('t' + i, 0, c, x(i), y(i), S.free(s, i), 1 + i)));
+        s.s.forEach((c, i) => put('s', i, c, mid - 60 - (s.s.length - 1 - i) * 5, deckY, false)); s.w.forEach((c, i) => put('w', i, c, mid, deckY, true, 60));
+      },
+      hint(s) { const t = performance.now(); return S.hint(s, 1e6, () => performance.now() - t > 350); },
+      win: s => [...s.w.slice().reverse(), ...s.s].map(c => [c, mid, deckY])
+    };
+  },
+  pyramid(app, g) {
+    const S = Pyramid, W = 52, H = 74, at = i => 8 + i * 57.300, row = i => Math.floor((Math.sqrt(8 * i + 1) - 1) / 2), step = Math.min(46, (g.foot - g.y - 2 * H - 30) / 6), low = Math.max(0, g.foot - g.y - 6 * step - 2 * H - 48) * .35, topY = g.y + low, deckY = Math.min(g.foot - H - 4, topY + 6 * step + H + 44);
+    const x = i => { const r = row(i); return at(i - r * (r + 1) / 2 + (6 - r) / 2); }, y = i => topY + row(i) * step;
+    return {
+      S, W, H, n: 52, face: cardFace, cols: 7, second: ['Left', s => s.t.filter(p => p.length).length], third: ['Deck', s => `${s.trip} of ${S.TRIPS}`], statKey: () => 'py', pairs: true,
+      deal: c => S.deal(c.seed, Solitaire.random), pick: () => ({ seed: provenDeal(PEAKS_DEALS.pyramid) }),
+      stock: s => S.draw(s), noStock: s => s.s.length || s.w.length ? 'That was the last time through the deck' : 'No cards left in the deck', stuck: s => !S.moves(s).length && !S.draw(s), stuckSay: 'No moves left. Undo, or start a new game',
+      slots: [...s28(i => ['t' + i, x(i), y(i), null]), ['s', at(0), deckY, 'turn'], ['w', at(1), deckY, ''], ['f', at(6), deckY, '']], targets: [...s28(i => 't' + i), 'w', 'f'], stockAt: () => [at(0) - 6, deckY - 8, W + 9, H + 16],
+      place(s, put) {
+        s.t.forEach((p, i) => p.forEach(c => put('t' + i, 0, c, x(i), y(i), true, 1 + i)));
+        s.s.forEach((c, i) => put('s', i, c, at(0), deckY - Math.min(3, i / 8), false)); s.w.forEach((c, i) => put('w', i, c, at(1), deckY, true, 60)); s.f.forEach((c, i) => put('f', i, c, at(6), deckY, true));
+      },
+      hint(s) { const t = performance.now(); return S.hint(s, 1e6, () => performance.now() - t > 350); },
+      win: s => [...s.f.slice().reverse(), ...s.w, ...s.s].map(c => [c, at(6), deckY])
     };
   }
 };

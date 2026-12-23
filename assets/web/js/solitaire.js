@@ -1,4 +1,9 @@
 // The Solitaire table, for every kind in solitaire-kinds.js. A game is saved as its deal and the list of moves, and replayed when it opens.
+const SOL_RULES = {
+  freecell: 'Every card is face up. Build down in alternating colours, and park up to four cards in the free cells at the top left. Every deal can be won.',
+  tripeaks: 'Clear the three peaks. Tap a free card that is one higher or lower than the open card at the bottom. An ace goes with a king. Longer streaks without the deck score more. Every deal can be won.',
+  pyramid: 'Clear the pyramid. Tap two free cards that add up to 13: queen and ace, jack and 2, 10 and 3, and so on. A king goes alone. You can go through the deck three times. Every deal can be won.'
+};
 function solitaireView(el, app) {
   const save = app.data.sol, opts = save.opts, kind = app.daily ? 'klondike' : save.kind, FINE = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const box = app.slot(kind === 'klondike' ? save : { get cur() { return save.games[kind]; }, set cur(c) { save.games[kind] = c; } });
@@ -20,7 +25,7 @@ function solitaireView(el, app) {
     ${footBar(app, [...(app.daily ? [] : [['new', 'new', 'New']]), ['hint', 'hint', 'Hint'], ['undo', 'undo', 'Undo']])}
     <button class="finish pill" data-a="finish" style="bottom:${foot + 80}px" hidden>Finish for me</button>`;
   const tbl = el.querySelector('#tbl'), q = x => el.querySelector(x), slotAt = {}, slotEl = {};
-  for (const [id, x, y, m] of K.slots) { const d = document.createElement('div'); d.className = 'slot'; d.style.cssText = `left:${x}px;top:${y}px`; d.innerHTML = m === 'turn' ? ico('turn') : m; tbl.append(d); slotAt[id] = [x, y]; slotEl[id] = d; }
+  for (const [id, x, y, m] of K.slots) { const d = document.createElement('div'); d.className = 'slot'; d.style.cssText = `left:${x}px;top:${y}px`; if (m === null) d.hidden = true; d.innerHTML = m === 'turn' ? ico('turn') : m || ''; tbl.append(d); slotAt[id] = [x, y]; slotEl[id] = d; }
   const back = cardBack(), cards = [], at = [];
   for (let c = 0; c < K.n; c++) {
     const d = document.createElement('div');
@@ -30,7 +35,10 @@ function solitaireView(el, app) {
   }
   const place = id => slotAt[id] || slotAt[id[0]];
 
+  let chosen = null; // Pyramid: the first card of a pair
+  function choose(id, c) { if (chosen) cards[chosen.c].classList.remove('pickd'); chosen = id ? { id, c } : null; if (id) cards[c].classList.add('pickd'); }
   function layout() {
+    choose(null);
     K.place(s, (id, i, c, x, y, up, z0 = 1) => {
       const d = cards[c], a = at[c], z = z0 + i;
       if (a.x !== x || a.y !== y || !d.style.transform || a.off) d.style.transform = `translate(${x}px,${y}px)`;
@@ -49,7 +57,7 @@ function solitaireView(el, app) {
     layout();
     moved.forEach((c, i) => { cards[c].style.zIndex = 200 + i; later(() => { cards[c].style.zIndex = at[c].z; }, 260); });
     app.sfx(done ? 'clear' : !m || turned ? 'flip' : 'card'); if (done) app.buzz('tap'); app.save();
-    if (S.won(o)) win(); else if (K.stuck(o)) app.say('Nothing obvious left to play');
+    if (S.won(o)) win(); else if (K.stuck(o)) app.say(K.stuckSay || 'Nothing obvious left to play');
     return true;
   }
   function deck() { if (cur.done) return; if (!go(0)) { app.sfx('no'); if (K.noStock) app.say(K.noStock(s)); } }
@@ -82,12 +90,13 @@ function solitaireView(el, app) {
       if (app.daily) note = app.dailyWon(cur.t); else {
         const g = stats(K.statKey(cur)); g.played++; g.won++; g.row++; g.bestRow = Math.max(g.bestRow, g.row);
         if (!g.time || cur.t < g.time) { if (g.time) note = 'Your fastest win'; g.time = cur.t; }
+        if (K.points && s.score > (g.points || 0)) { if (g.points) note = 'Your best score'; g.points = s.score; }
         if (!g.moves || s.moves < g.moves) { if (g.moves && !note) note = 'Your fewest moves'; g.moves = s.moves; }
       }
       app.save(); app.sfx('win'); app.buzz('win');
     }
     q('[data-a=undo]').disabled = true; q('.finish').hidden = true;
-    const show = () => endBox(el, note || 'You won', `${s.moves} moves in ${mmss(cur.t)}`, app.daily ? 'Back to today' : 'Play again');
+    const show = () => endBox(el, note || 'You won', `${K.points ? s.score.toLocaleString() + ' points' : s.moves + ' moves'} in ${mmss(cur.t)}`, app.daily ? 'Back to today' : 'Play again');
     if (!first) { cards.forEach(d => { d.style.visibility = 'hidden'; }); return show(); }
     if (FINE) return later(show, 400);
     later(() => toss(show), 420);
@@ -100,7 +109,7 @@ function solitaireView(el, app) {
     let live = [], n = 0, t = 0, last = 0;
     const step = now => {
       const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; t += dt;
-      while (n < order.length && t > n * gap) { const [c, x] = order[n++]; cards[c].style.zIndex = 300 + n; live.push({ d: cards[c], x, y: geo.y, a: 0, vx: (Math.random() < .5 ? -1 : 1) * (50 + Math.random() * 170), vy: -240 - Math.random() * 300, va: (Math.random() - .5) * 200 }); }
+      while (n < order.length && t > n * gap) { const [c, x, y = geo.y] = order[n++]; cards[c].style.zIndex = 300 + n; live.push({ d: cards[c], x, y, a: 0, vx: (Math.random() < .5 ? -1 : 1) * (50 + Math.random() * 170), vy: -240 - Math.random() * 300, va: (Math.random() - .5) * 200 }); }
       for (const k of live) { k.vy += 460 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.a += k.va * dt; k.d.style.transform = `translate(${k.x}px,${k.y}px) rotate(${k.a}deg)`; if (k.y > app.h + 60) k.d.style.visibility = 'hidden'; }
       live = live.filter(k => k.y <= app.h + 60);
       if (n < order.length || live.length) raf = requestAnimationFrame(step);
@@ -118,12 +127,12 @@ function solitaireView(el, app) {
   function newSheet() {
     let on = kind;
     const draw = () => {
-      const key = on === 'klondike' ? opts.draw : on === 'freecell' ? 'fc' : 's' + opts.suits, g = stats(key), waits = on !== kind && curOf(on)?.log.length && !curOf(on).done;
+      const key = on === 'klondike' ? opts.draw : { freecell: 'fc', tripeaks: 'tp', pyramid: 'py' }[on] || 's' + opts.suits, g = stats(key), waits = on !== kind && curOf(on)?.log.length && !curOf(on).done;
       const row = (k, t, d, v) => `<button class="line" role="switch" data-o="${k}" aria-checked="${v}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
       const seg = (name, l, v) => `<div class="seg">${l.map(([k, t]) => `<button data-${name}="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
-      app.sheet(`<h2 class="h2">New game</h2>${seg('kind', Object.entries(SOL_NAMES), on)}<div class="nums">${[[g.won, 'Won'], [g.played ? Math.round(100 * g.won / g.played) + '%' : '0%', 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time'], [g.bestRow, 'Best streak']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
+      app.sheet(`<h2 class="h2">New game</h2>${seg('kind', Object.entries(SOL_NAMES), on).replace('seg', 'seg three')}<div class="nums">${[[g.won, 'Won'], [g.played ? Math.round(100 * g.won / g.played) + '%' : '0%', 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time'], g.points ? [g.points.toLocaleString(), 'Best score'] : [g.bestRow, 'Best streak']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
         ${on === 'klondike' ? row('draw', 'Draw three', 'Turn three cards at a time', opts.draw === 3) + row('fair', 'Winnable deals only', 'Every deal has at least one way to win', opts.fair) + (opts.fair ? seg('hard', [['0', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']], String(opts.hard)) : '')
-          : on === 'freecell' ? '<p class="rules">Every card is face up. Build down in alternating colours, and park up to four cards in the free cells at the top left. Every deal can be won.</p>'
+          : SOL_RULES[on] ? `<p class="rules">${SOL_RULES[on]}</p>`
           : seg('suits', [['1', 'One suit'], ['2', 'Two suits'], ['4', 'Four suits']], String(opts.suits)) + '<p class="rules">Build down from king to ace. A finished run of one suit leaves the table, and eight runs win. Tap the deck for a new row. ' + (spiderSure(opts.suits) ? 'Every deal can be won.' : 'Four suits is the hardest of all, and not every deal can be won.') + '</p>'}
         ${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Deal new cards</button>' : '<button class="pill wide" data-n="new">Deal new cards</button>'}${on === kind && cur.log.length ? '<button class="pill plain wide" data-n="same">Start this deal again</button>' : ''}`, e => {
         const hit = n => e.target.closest(`[data-${n}]`)?.dataset[n], o = hit('o'), n = hit('n'), k = hit('kind'), su = hit('suits'), hard = hit('hard'); if (hard) { opts.hard = +hard; app.save(); app.sfx('tap'); draw(); }
@@ -141,7 +150,7 @@ function solitaireView(el, app) {
 
   // Drag, or tap to send a card where it fits.
   let d = null;
-  const inside = ([a, b, w, h], x, y) => x > a && x < a + w && y > b && y < b + h, targets = [...K.slots.map(k => k[0]).filter(id => id.length > 1 && id !== 's' && id !== 'w')];
+  const inside = ([a, b, w, h], x, y) => x > a && x < a + w && y > b && y < b + h, targets = K.targets || [...K.slots.map(k => k[0]).filter(id => id.length > 1 && id !== 's' && id !== 'w')];
   tbl.onpointerdown = e => {
     if (cur.done || d) return;
     const [x, y] = unit(el, e);
@@ -163,6 +172,10 @@ function solitaireView(el, app) {
     const g = d; d = null; g.list.forEach(c => cards[c].classList.remove('held'));
     if (!g.moved) {
       if (e.type === 'pointercancel') return;
+      if (K.pairs && S.best(s, g.id) !== 'f') { // two taps make a pair
+        const c = g.list[0]; if (chosen && S.canMove(s, chosen.id, 1, g.id)) return void go([chosen.id, 1, g.id], [chosen.c, c]);
+        app.sfx('tap'); return void choose(chosen?.c === c ? null : g.id, c);
+      }
       const to = S.best(s, g.id, g.n);
       if (to) go([g.id, g.n, to], g.list); else { app.sfx('no'); shake(g.list); }
       return;

@@ -52,3 +52,5 @@
 #say.up{bottom:auto;top:19vh}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;margin-top:18px;justify-items:center}.cal span{font-size:12px;color:var(--t2)}.calm{grid-column:1/-1;width:100%;display:flex;justify-content:space-between;align-items:center}.calm b{font-weight:500;font-size:16px}.calm button{width:44px;height:44px;display:grid;place-items:center}.cal button:disabled{opacity:.3}
 .cal>button{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#BAF8F0 var(--p),rgba(255,255,255,.09) 0)}.cal>button b{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#1B2136;font-weight:400;font-size:15px}.cal .all{background:var(--grad)}.cal .all b{background:none;color:var(--ink);font-weight:500}.cal .on{box-shadow:0 0 0 2px #1B2136,0 0 0 4px #D6F6F2}
+.seg.three{grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}.seg.three button{grid-column:span 2}.seg.three button:nth-child(n+4){grid-column:span 3}
+.card.pickd .front{outline:3px solid #ffd98a;outline-offset:-1px}
