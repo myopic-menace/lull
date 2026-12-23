@@ -3,18 +3,18 @@
 Small games for a spare moment, and Solitaire. Android, offline, no ads, no permissions.
 
 - **Five minutes:** a one-tap flyer with three worlds, medals and bubbles; Rooftop Dash, a three-lane runner (fox or robot) with gaps, magnets, shields and goals; 2048 on three boards; Falling Blocks as classic, forty lines or calm; Rat Slap against Bolt or for two on one phone
-- **Sit down:** Solitaire as Klondike, FreeCell or Spider, with hints that lead to a win; Nonogram with 145 pictures and endless patterns; Sudoku in four levels and Minesweeper without guessing, both with hints that say why
+- **Sit down:** Solitaire as Klondike, FreeCell, Spider, TriPeaks or Pyramid, with hints that lead to a win; Nonogram with 145 pictures and endless patterns; Sudoku in four levels and Minesweeper without guessing, both with hints that say why
 - **Today's puzzles:** one Solitaire, Nonogram, Sudoku and Minesweeper a day, picked by the date, with a calendar of the days before. **Your numbers** in Settings has every record.
 
 ## Code
 - `src/` one Activity with a WebView. `assets/web/` is the whole app, plain JavaScript with no build step.
 - `js/app.js` saving, screens, sheets. `js/rules/` the rules of each game, with no screen code.
-- `js/solitaire.js` the card table; `js/solitaire-kinds.js` what is different in Klondike, FreeCell and Spider. `js/daily.js` today's puzzles. A game asks `app.slot(...)` where it is kept, so a daily never touches your own game.
+- `js/solitaire.js` the card table; `js/solitaire-kinds.js` what is different in each kind (TriPeaks and Pyramid share `js/rules/peaks.js`). `js/daily.js` today's puzzles. A game asks `app.slot(...)` where it is kept, so a daily never touches your own game.
 - `js/flyer.js`, `js/runner.js`, `js/twos.js`, `js/blocks.js`, `js/ratslap.js`, `js/nonogram.js`, `js/sudoku.js`, `js/mines.js` the screens. A game is drawn 412 units wide and scaled to the phone.
 - A new screen must be leavable: `test/ui.cjs` taps the back button and uses Android back in every game.
 - `js/bits.js` what the board games share: top bar, bottom bar, clock, end box, new game sheet.
 - `js/pictures.js` the nonogram pictures. Solved ones are saved by name, so don't rename them. A capital letter is a gap in the puzzle that only gets its colour at the end.
-- `js/deals.js` winnable deal numbers, made by `tools/make-deals.js`, and how hard each is in `js/deal-levels.js`, made by `tools/rate-deals.js`. Changing how `deal()` shuffles breaks them and saved games. `js/spider-deals.js` is the same for Spider, made by `tools/make-spider.js`.
+- `js/deals.js` winnable deal numbers, made by `tools/make-deals.js`, and how hard each is in `js/deal-levels.js`, made by `tools/rate-deals.js`. Changing how `deal()` shuffles breaks them and saved games. `js/spider-deals.js` is the same for Spider, made by `tools/make-spider.js`, and `js/peaks-deals.js` for TriPeaks and Pyramid, made by `tools/make-peaks.js`.
 - Saved data only ever gains parts. `test/ui.cjs` opens a 0.2.1 save (job `old`) and several broken ones.
 - `js/scenes.js` the night fair and the picture on each tile. `js/sound.js` makes every sound.
 
