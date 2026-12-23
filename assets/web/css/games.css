@@ -54,3 +54,4 @@
 .cal>button{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#BAF8F0 var(--p),rgba(255,255,255,.09) 0)}.cal>button b{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#1B2136;font-weight:400;font-size:15px}.cal .all{background:var(--grad)}.cal .all b{background:none;color:var(--ink);font-weight:500}.cal .on{box-shadow:0 0 0 2px #1B2136,0 0 0 4px #D6F6F2}
 .seg.three{grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}.seg.three button{grid-column:span 2}.seg.three button:nth-child(n+4){grid-column:span 3}
 .card.pickd .front{outline:3px solid #ffd98a;outline-offset:-1px}
+.mv{position:absolute;left:0;width:412px;overflow:hidden;touch-action:none;display:grid}.mv .mf{position:relative;margin:auto}.mf.far{gap:1px}.mf.far i{border-radius:2px;box-shadow:none}
