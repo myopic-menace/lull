@@ -96,6 +96,7 @@ function solitaireView(el, app) {
   function toss(show) {
     const order = K.win(s), gap = 3.640 / order.length; let shown = false;
     tbl.classList.remove('live');
+    const reveal = () => { if (!shown) { shown = true; show(); } };
     let live = [], n = 0, t = 0, last = 0;
     const step = now => {
       const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; t += dt;
@@ -103,8 +104,9 @@ function solitaireView(el, app) {
       for (const k of live) { k.vy += 460 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.a += k.va * dt; k.d.style.transform = `translate(${k.x}px,${k.y}px) rotate(${k.a}deg)`; if (k.y > app.h + 60) k.d.style.visibility = 'hidden'; }
       live = live.filter(k => k.y <= app.h + 60);
       if (n < order.length || live.length) raf = requestAnimationFrame(step);
-      if (!shown && n === order.length && (t > 5 || !live.length)) { shown = true; show(); }
+      if (n === order.length && (t > 5 || !live.length)) reveal();
     };
+    later(reveal, 8000); // also when the phone is too busy to draw smoothly
     raf = requestAnimationFrame(step);
   }
 
@@ -120,11 +122,11 @@ function solitaireView(el, app) {
       const row = (k, t, d, v) => `<button class="line" role="switch" data-o="${k}" aria-checked="${v}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
       const seg = (name, l, v) => `<div class="seg">${l.map(([k, t]) => `<button data-${name}="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
       app.sheet(`<h2 class="h2">New game</h2>${seg('kind', Object.entries(SOL_NAMES), on)}<div class="nums">${[[g.won, 'Won'], [g.played ? Math.round(100 * g.won / g.played) + '%' : '0%', 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time'], [g.bestRow, 'Best streak']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
-        ${on === 'klondike' ? row('draw', 'Draw three', 'Turn three cards at a time', opts.draw === 3) + row('fair', 'Winnable deals only', 'Every deal has at least one way to win', opts.fair)
+        ${on === 'klondike' ? row('draw', 'Draw three', 'Turn three cards at a time', opts.draw === 3) + row('fair', 'Winnable deals only', 'Every deal has at least one way to win', opts.fair) + (opts.fair ? seg('hard', [['0', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']], String(opts.hard)) : '')
           : on === 'freecell' ? '<p class="rules">Every card is face up. Build down in alternating colours, and park up to four cards in the free cells at the top left. Every deal can be won.</p>'
           : seg('suits', [['1', 'One suit'], ['2', 'Two suits'], ['4', 'Four suits']], String(opts.suits)) + '<p class="rules">Build down from king to ace. A finished run of one suit leaves the table, and eight runs win. Tap the deck for a new row. ' + (spiderSure(opts.suits) ? 'Every deal can be won.' : 'Four suits is the hardest of all, and not every deal can be won.') + '</p>'}
         ${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Deal new cards</button>' : '<button class="pill wide" data-n="new">Deal new cards</button>'}${on === kind && cur.log.length ? '<button class="pill plain wide" data-n="same">Start this deal again</button>' : ''}`, e => {
-        const hit = n => e.target.closest(`[data-${n}]`)?.dataset[n], o = hit('o'), n = hit('n'), k = hit('kind'), su = hit('suits');
+        const hit = n => e.target.closest(`[data-${n}]`)?.dataset[n], o = hit('o'), n = hit('n'), k = hit('kind'), su = hit('suits'), hard = hit('hard'); if (hard) { opts.hard = +hard; app.save(); app.sfx('tap'); draw(); }
         if (k) { on = k; app.sfx('tap'); draw(); } if (su) { opts.suits = +su; app.save(); app.sfx('tap'); draw(); }
         if (o) { if (o === 'fair') opts.fair = !opts.fair; else opts.draw = opts.draw === 3 ? 1 : 3; app.save(); app.sfx('tap'); draw(); }
         if (!n) return; app.closeSheet();

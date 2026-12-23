@@ -66,8 +66,8 @@ function runnerView(el, app) {
   }
   const blob = new T.Mesh(new T.CircleGeometry(.5, 20), bend(new T.MeshBasicMaterial({ color: 0x0A0820, transparent: true, opacity: .34, depthWrite: false }))); blob.rotation.x = -Math.PI / 2; blob.position.y = .09; world.add(blob);
   const dome = new T.Mesh(new T.IcosahedronGeometry(1.15, 1), new T.MeshBasicMaterial({ color: 0x9FF5EA, transparent: true, opacity: .2, depthWrite: false })); dome.position.y = 1; dome.visible = false; me.add(dome);
-  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, shown = '', fallen = false, R;
-  function reset() { things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = 0; fallen = false; guarded = false; gift = 160; R = { jumps: 0, slides: 0, gaps: 0, powers: 0 }; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
+  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, shown = '', fallen = false, R;
+  function reset() { things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = 0; fallen = false; guarded = false; gift = 160; rush = 600; R = { jumps: 0, slides: 0, gaps: 0, powers: 0 }; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
   const hole = (c, on) => { c.full.visible = !on; c.split.visible = on; c.done = false; };
   // A roof that comes round again far ahead can be a broken one, when nothing stands on it yet.
   function recycle(c) {
@@ -77,6 +77,10 @@ function runnerView(el, app) {
   }
   function row() { // always leaves one lane open or jumpable
     const gapAt = chunks.find(c => c.split.visible && Math.abs(c.position.z - next) < 6 + sp * .55); if (gapAt) { next = gapAt.position.z - 6 - sp * .55 - .1; return; } // room to land
+    if (dist - next > rush) { // a clear stretch full of gems, now and then
+      rush = dist - next + 650 + Math.random() * 300; const n = 14, turn = Math.random() * 6; for (let i = 0; i < n; i++) { const l = Math.round(Math.sin(turn + i * .55) * 1.2); for (const k of i % 4 === 2 ? [-1, 0, 1] : [Math.max(-1, Math.min(1, l))]) spawn('coin', k, next - i * 1.7); }
+      next -= n * 1.7 + 6 + sp * .4; return;
+    }
     const at = dist - next, free = ((Math.random() * 3) | 0) - 1, hard = Math.min(.75, .35 + dist / 3000);
     for (let l = -1; l <= 1; l++) {
       if (l === free && at > gift) { gift = at + 220 + Math.random() * 160; spawn(Math.random() < .5 ? 'magnet' : 'shield', l, next); }

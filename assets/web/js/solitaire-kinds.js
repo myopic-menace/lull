@@ -1,6 +1,6 @@
 // The three kinds of Solitaire, as the table in solitaire.js needs them: how to deal, where every card lies, and what a tap or a hint does.
 const SOL_NAMES = { klondike: 'Klondike', freecell: 'FreeCell', spider: 'Spider' };
-const spiderSure = suits => SPIDER_DEALS[suits].length >= 60; // enough deals known to be winnable to deal only those
+const spiderSure = suits => SPIDER_DEALS[suits].length >= 40; // enough deals known to be winnable to deal only those
 const SOL_KINDS = {
   klondike(app, g) {
     const S = Solitaire, W = 52, H = 74, x = i => 8 + i * 57.300, top = i => i === 's' ? x(0) : i === 'w' ? x(1) : x(3 + +i[1]), tab = g.y + 96;
@@ -9,7 +9,7 @@ const SOL_KINDS = {
       deal: c => S.deal(c.seed, c.draw), stock: s => S.draw(s), stuck: s => !S.canFinish(s) && !S.hint(s),
       pick(o) { // a deal known to be winnable, or any deal at all
         if (!o.fair) return { seed: 1 + Math.floor(Math.random() * 1e9), draw: o.draw };
-        const d = DEALS[o.draw], n = Math.floor(Math.random() * d.length); let seed = 0; for (let i = 0; i <= n; i++) seed += parseInt(d[i], 36); return { seed, draw: o.draw };
+        const d = DEALS[o.draw], l = DEAL_LEVELS[o.draw], fit = o.hard ? [...l].flatMap((c, i) => +c === o.hard ? [i] : []) : null, n = fit ? fit[Math.floor(Math.random() * fit.length)] : Math.floor(Math.random() * d.length); let seed = 0; for (let i = 0; i <= n; i++) seed += parseInt(d[i], 36); return { seed, draw: o.draw };
       },
       slots: [...[0, 1, 2, 3].map(i => ['f' + i, top('f' + i), g.y, 'A']), ['s', x(0), g.y, 'turn'], ...[0, 1, 2, 3, 4, 5, 6].map(i => ['t' + i, x(i), tab, ''])],
       stockAt: () => [x(0) - 6, g.y - 8, W + 9, H + 16],
