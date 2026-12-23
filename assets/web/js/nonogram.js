@@ -86,7 +86,7 @@ function nonogramView(el, app) {
       <p class="rules">${l.filter(p => S.solved[p.name]).length} of ${l.length} uncovered</p><button class="pill wide" data-n="1">Surprise pattern</button>${switchRow('cross', 'Mark empty squares for me', 'When a row or column has all its squares', S.cross)}<p class="rules">Each number is a group of filled squares, in order, with at least one gap between groups.</p>
       <div class="pics">${l.map((p, i) => `<button data-p="${p.name}" class="${G.name === p.name && !G.done ? 'on' : ''}" aria-label="${S.solved[p.name] ? p.name : 'Picture ' + (i + 1)}">${S.solved[p.name] ? pictureArt(p) : `<b>${i + 1}</b>`}</button>`).join('')}</div>`}`, e => {
       const z = e.target.closest('[data-z]')?.dataset.z, p = e.target.closest('[data-p]')?.dataset.p, go = f => { app.closeSheet(); f(); app.redraw(); };
-      if (e.target.closest('[data-o]')) { S.cross = !S.cross; app.sfx('tap'); app.save(); pictures(); if (S.cross && !G.done) { crossOut(); draw(); } }
+      if (e.target.closest('[data-o]')) { S.cross = !S.cross; app.sfx('tap'); app.save(); pictures(tab); if (S.cross && !G.done) { crossOut(); draw(); } }
       const m = e.target.closest('[data-m]')?.dataset.m, c = !m && e.target.closest('[data-c]')?.dataset.c; if (m) { app.sfx('tap'); large(m); } if (c) { if (c === G.key && !G.done) app.closeSheet(); else go(() => begin(Pictures.PIECES.find(o => o.key === c))); }
       if (z) { if (z !== 'mural') S.size = +z; app.sfx('tap'); pictures(z === 'mural' ? z : +z); }
       if (p) { if (p === G.name && !G.done) app.closeSheet(); else go(() => begin(Pictures.LIST.find(o => o.name === p))); } if (e.target.closest('[data-n]')) go(() => begin());

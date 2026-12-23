@@ -5,9 +5,10 @@ const BLOCK_MODES = [['classic', 'Classic', 'Every ten lines it gets faster'], [
 function blocksView(el, app) {
   const G = app.data.blocks, y0 = Math.max(app.top, 20) + 2, padH = 84, padB = app.bottom + 18, Y = y0 + 116;
   const C = Math.min(34, Math.floor((app.h - Y - padB - padH - 14) / 20)), X = (412 - C * 10) / 2, Q = 2;
-  const begin = () => Blocks.game(Math.random, null, { mode: G.mode, start: G.start }), clock = s => mmss(Math.floor(s));
+  const M = G.mode = (G.cur && !G.cur.over ? G.cur.mode : G.mode) || 'classic'; // the game on the table. Another one begins from the sheet, on a screen of its own
+  const begin = () => Blocks.game(Math.random, null, { mode: M, start: G.start }), clock = s => mmss(Math.floor(s));
   let g = G.cur && !G.cur.over ? Blocks.game(Math.random, G.cur) : begin(), paused = true, raf, last = 0, soft = false, flash = null, word = null;
-  const M = g.mode, RACE = M === 'sprint' || M === 'dig', TIMED = RACE || M === 'rush'; // a race is about the best time
+  const RACE = M === 'sprint' || M === 'dig', TIMED = RACE || M === 'rush'; // a race is about the best time
   el.innerHTML = `${nightSky(app.h)}${topBar(app, M === 'sprint' ? [['tm', '', 'Time'], ['ln', '', 'Lines to go'], ['bs', '', 'Best']] : M === 'dig' ? [['tm', '', 'Time'], ['dg', '', 'Rubble left'], ['bs', '', 'Best']] : M === 'rush' ? [['tm', '', 'Time left'], ['sc', '', 'Score'], ['bs', '', 'Best']] : M === 'calm' ? [['sc', '', 'Score'], ['ln', '', 'Lines'], ['bs', '', 'Most lines']] : [['sc', '', 'Score'], ['ln', '', 'Lines'], ['lv', '', 'Level']])}
     <button class="hold" data-a="hold" style="top:${y0 + 50}px"><span>Hold</span><canvas id="hc" width="120" height="80"></canvas></button><div class="next" style="top:${y0 + 50}px"><span>Next</span><canvas id="nc" width="360" height="80"></canvas></div>
     <canvas id="bc" width="${C * 10 * Q}" height="${C * 20 * Q}" style="position:absolute;left:${X}px;top:${Y}px;width:${C * 10}px;height:${C * 20}px;border-radius:10px"></canvas>
@@ -60,13 +61,13 @@ function blocksView(el, app) {
     if (k === 'left' || k === 'right') { letGo(); repBy = e.pointerId; rep = setTimeout(() => { rep = setInterval(() => { if (!paused) act[k](); }, 45); }, 190); }
   };
   el.onpointerup = el.onpointercancel = e => { if (held[e.pointerId] === 'down') soft = false; if (repBy === e.pointerId) letGo(); delete held[e.pointerId]; };
-  el.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'hold' && !paused && g.hold()) app.sfx('turn'); if (a === 'fresh') { store(); fresh(); } if (a === 'mode') modes(); };
-  function modes() {
+  el.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'hold' && !paused && g.hold()) { app.sfx('turn'); if (g.over || g.note) landed([]); } if (a === 'fresh') { store(); fresh(); } if (a === 'mode') modes(); };
+  function modes(mode = M, start = G.start) { // nothing changes until Start
     const best = { classic: G.best && `Best ${G.best.toLocaleString()}`, sprint: G.sprint && `Best ${clock(G.sprint)}`, calm: G.calm && `Most lines ${G.calm}`, dig: G.dig && `Best ${clock(G.dig)}`, rush: G.rush && `Best ${G.rush.toLocaleString()}` };
-    app.sheet(`<h2 class="h2">Falling Blocks</h2><div role="radiogroup">${BLOCK_MODES.map(([k, t, d]) => `<button class="line" role="radio" data-m="${k}" aria-checked="${k === G.mode}"><span><b>${t}</b><small>${d}${best[k] ? '. ' + best[k] : ''}</small></span><i class="dot"></i></button>`).join('')}</div>
-      ${G.mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === G.start}">${n}</button>`).join('')}</div>` : ''}<p class="rules">Four lines at once are worth the most, and clearing with one piece after another adds up. Tap the left side of the board to turn a piece the other way.</p><button class="pill wide" data-n="1">Start</button>`, e => {
-      const m = e.target.closest('[data-m]')?.dataset.m, l = e.target.closest('[data-l]')?.dataset.l; if (m) G.mode = m; if (l) G.start = +l; if (m || l) { app.sfx('tap'); app.save(); modes(); }
-      if (e.target.closest('[data-n]')) { app.closeSheet(); store(); g.over = true; app.redraw(); }
+    app.sheet(`<h2 class="h2">Falling Blocks</h2><div role="radiogroup">${BLOCK_MODES.map(([k, t, d]) => `<button class="line" role="radio" data-m="${k}" aria-checked="${k === mode}"><span><b>${t}</b><small>${d}${best[k] ? '. ' + best[k] : ''}</small></span><i class="dot"></i></button>`).join('')}</div>
+      ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}<p class="rules">Four lines at once are worth the most, and clearing with one piece after another adds up. Tap the left side of the board to turn a piece the other way.</p><button class="pill wide" data-n="1">Start</button>`, e => {
+      const m = e.target.closest('[data-m]')?.dataset.m, l = e.target.closest('[data-l]')?.dataset.l; if (m || l) { app.sfx('tap'); modes(m || mode, l ? +l : start); }
+      if (e.target.closest('[data-n]')) { app.closeSheet(); store(); g.over = true; G.cur = null; G.mode = mode; G.start = start; app.redraw(); }
     });
   }
   draw(); hud(); card(); raf = requestAnimationFrame(loop);

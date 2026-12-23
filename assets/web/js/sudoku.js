@@ -52,7 +52,7 @@ function sudokuView(el, app) {
       c.innerHTML = n || (G.notes[i]?.length ? `<i>${NINE.map(k => `<u>${G.notes[i].includes(k) ? k : ''}</u>`).join('')}</i>` : '');
     });
     q('#lf').textContent = G.g.filter(x => !x).length;
-    el.querySelectorAll('[data-v]').forEach(b => { const k = 9 - G.g.filter(x => x === +b.dataset.v).length; b.disabled = k < 1 || G.done; b.classList.toggle('lock', +b.dataset.v === lock); if (k < 1 && lock === +b.dataset.v) lock = 0; b.querySelector('small').textContent = k > 0 ? k : ''; });
+    el.querySelectorAll('[data-v]').forEach(b => { const k = 9 - G.g.filter(x => x === +b.dataset.v).length; b.disabled = k < 1 || G.done; if (k < 1 && lock === +b.dataset.v) lock = 0; b.classList.toggle('lock', +b.dataset.v === lock); b.querySelector('small').textContent = k > 0 ? k : ''; });
     q('.nump').classList.toggle('pen', pen); q('[data-a=pen]').classList.toggle('on', pen); q('[data-a=undo]').disabled = !G.past.length || G.done;
   }
   const keep = () => { G.past.push([G.g.slice(), JSON.stringify(G.notes)]); if (G.past.length > 30) G.past.shift(); };

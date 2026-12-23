@@ -157,7 +157,7 @@ function flyerView(el, app) {
   medals(); goalText(); draw(); raf = requestAnimationFrame(loop);
   el.onpointerdown = e => { if (!e.target.closest('button')) { e.preventDefault(); jump(); } };
   el.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w && w !== kind) { save.world = w; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]')) app.home(); };
-  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; goalText(); q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
+  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; if (score > best) { save.best[kind] = score; app.save(); } goalText(); q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { if (e.code === 'Space' && !e.target.closest('button,textarea')) { e.preventDefault(); jump(); } }; addEventListener('keydown', key);
   return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble, near, winds, gust, mark }), stop() { if (mode === 'play') count(); mode = 'left'; cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); } };
 }
