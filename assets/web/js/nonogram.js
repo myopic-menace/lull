@@ -17,13 +17,15 @@ function nonogramView(el, app) {
     <div class="ng n${N}" style="left:${L}px;top:${T}px;width:${CELL * N}px;height:${CELL * N}px;grid-template-columns:repeat(${N},1fr)">${G.g.map((r, y) => r.map((_, x) => `<i class="${x % 5 === 4 && x < N - 1 ? 'gx' : ''} ${y % 5 === 4 && y < N - 1 ? 'gy' : ''}"><b></b></i>`).join('')).join('')}</div></div>
     <p class="tip" style="top:${T + CELL * N + 12}px"></p><div class="tools2" style="top:${tools}px"><button data-t="1">${ico('fill')}Fill</button><button data-t="2">${ico('cross')}Mark empty</button></div><div class="tools2 one" style="top:${tools}px" hidden><button class="pill" data-a="next">${app.daily ? 'Back to today' : G.name ? 'Next picture' : 'Next pattern'}</button></div>${footBar(app, [...(app.daily ? [] : [['pics', 'grid', 'Pictures']]), ['hint', 'hint', 'Hint'], ['undo', 'undo', 'Undo']])}`;
   const q = x => el.querySelector(x), cells = [...el.querySelectorAll('.ng b')], total = [...G.art.join('')].filter(Pictures.filled).length;
-  const tell = (d, k, l) => { const o = Nonogram.doneClues(k, l); d.classList.toggle('ok', Nonogram.lineDone(k, l)); [...d.children].forEach((s, i) => s.classList.toggle('ok', o[i])); };
+  let drawn = false;
+  const flash = id => { const n = +id.slice(2), row = id[0] === 'r'; if (!matchMedia('(prefers-reduced-motion:reduce)').matches) for (let i = 0; i < N; i++) cells[row ? n * N + i : i * N + n].animate([{ filter: 'none' }, { filter: 'brightness(1.5)', offset: .35 }, { filter: 'none' }], { duration: 340, delay: i * 18 }); };
+  const tell = (d, k, l) => { const o = Nonogram.doneClues(k, l); const ok = Nonogram.lineDone(k, l); if (ok && drawn && !G.done && !d.classList.contains('ok')) flash(d.id); d.classList.toggle('ok', ok); [...d.children].forEach((s, i) => s.classList.toggle('ok', o[i])); };
   function draw() {
-    cells.forEach((d, i) => { const y = (i / N) | 0, x = i % N, v = G.g[y][x], k = v === 1 ? 'f' : v === 2 && !G.done ? 'x' : ''; if (d.className !== k) d.className = k; d.style.background = G.done && G.art[y][x] !== '.' ? Pictures.tint(G.art[y][x]) || '' : ''; });
+    cells.forEach((d, i) => { const y = (i / N) | 0, x = i % N, v = G.g[y][x], k = v === 1 ? 'f' : v === 2 && !G.done ? 'x' : ''; if (d.className !== k) d.className = k; if (G.done) d.style.transitionDelay = (x + y) * 28 + 'ms'; d.style.background = G.done && G.art[y][x] !== '.' ? Pictures.tint(G.art[y][x]) || '' : ''; });
     c.cols.forEach((k, x) => tell(q('#cc' + x), k, G.g.map(r => r[x]))); c.rows.forEach((k, y) => tell(q('#rc' + y), k, G.g[y]));
     q('#lf').textContent = Math.max(0, total - G.g.flat().filter(v => v === 1).length); q('#pn').textContent = G.done && G.name ? G.name : G.name ? `${N} by ${N}` : 'Pattern'; q('#pn').classList.toggle('long', q('#pn').textContent.length > 12);
     el.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.t === tool)); q('[data-a=undo]').disabled = !G.past.length || G.done; q('[data-a=hint]').disabled = G.done;
-    const [a, b] = el.querySelectorAll('.tools2'); a.hidden = G.done; b.hidden = !G.done; q('.tip').textContent = G.done ? `Solved in ${mmss(G.t)}` : 'Drag to do many at once';
+    const [a, b] = el.querySelectorAll('.tools2'); a.hidden = G.done; b.hidden = !G.done; q('.tip').textContent = G.done ? `Solved in ${mmss(G.t)}` : 'Drag to do many at once'; drawn = true;
   }
   const keep = () => { G.past.push(G.g.map(r => r.join('')).join()); if (G.past.length > 40) G.past.shift(); };
   function crossOut() { // a line with all its squares gets its empty ones marked
@@ -55,7 +57,7 @@ function nonogramView(el, app) {
   function pictures() {
     const l = Pictures.LIST.filter(p => p.size === S.size);
     app.sheet(`<h2 class="h2">Pictures</h2><div class="seg">${NONO_SIZES.map(([n, t]) => `<button data-z="${n}" aria-pressed="${n === S.size}">${t}<small>${n} by ${n}</small></button>`).join('')}</div>
-      <p class="rules">${l.filter(p => S.solved[p.name]).length} of ${l.length} uncovered</p><button class="pill wide" data-n="1">Surprise pattern</button>${switchRow('cross', 'Mark empty squares for me', 'When a row or column has all its squares', S.cross)}
+      <p class="rules">${l.filter(p => S.solved[p.name]).length} of ${l.length} uncovered</p><button class="pill wide" data-n="1">Surprise pattern</button>${switchRow('cross', 'Mark empty squares for me', 'When a row or column has all its squares', S.cross)}<p class="rules">Each number is a group of filled squares, in order, with at least one gap between groups.</p>
       <div class="pics">${l.map((p, i) => `<button data-p="${p.name}" class="${G.name === p.name && !G.done ? 'on' : ''}" aria-label="${S.solved[p.name] ? p.name : 'Picture ' + (i + 1)}">${S.solved[p.name] ? pictureArt(p) : `<b>${i + 1}</b>`}</button>`).join('')}</div>`, e => {
       const z = e.target.closest('[data-z]')?.dataset.z, p = e.target.closest('[data-p]')?.dataset.p, go = f => { app.closeSheet(); f(); app.redraw(); };
       if (e.target.closest('[data-o]')) { S.cross = !S.cross; app.sfx('tap'); app.save(); pictures(); if (S.cross && !G.done) { crossOut(); draw(); } }

@@ -50,3 +50,7 @@ test('2048: other board sizes play to the end', () => {
 test('Days in a row', () => {
   const d = (...l) => Object.fromEntries(l.map(x => [x, { sol: 1 }])); A.deepEqual(Day.dailyRow(d(5, 6, 7), 7), { now: 3, best: 3, days: 3 }); A.equal(Day.dailyRow(d(5, 6), 7).now, 2); A.equal(Day.dailyRow(d(5), 7).now, 0); A.equal(Day.dailyRow(d(1, 2, 3, 9), 9).best, 3); A.deepEqual(Day.dailyRow({ 4: {} }, 4), { now: 0, best: 0, days: 0 });
 });
+test('Klondike: every winnable deal has a level', () => {
+  const js = f => require('fs').readFileSync(require('path').join(__dirname, '../assets/web/js', f), 'utf8'), [D, L] = require('vm').runInNewContext(js('deals.js') + js('deal-levels.js') + ';[DEALS, DEAL_LEVELS]');
+  for (const d of [1, 3]) { A.equal(D[d].length, L[d].length); for (const l of '123') A.equal([...L[d]].filter(c => c === l).length, D[d].length / 3); }
+});

@@ -1,6 +1,7 @@
 // Today's puzzles: one of each sit-down game, the same for everyone on that date. The date picks them, so no internet is needed.
 const dayNumber = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); // the date on the phone's own calendar
 const dayDate = n => new Date(n * 864e5);
+const DAILY_FIRST = Date.UTC(2026, 11, 1) / 864e5; // the calendar goes back to here
 const DAILY = { sol: 'Solitaire', nono: 'Nonogram', sudoku: 'Sudoku', mines: 'Minesweeper' };
 const dailyRandom = (day, game) => Solitaire.random(day * 16 + Object.keys(DAILY).indexOf(game));
 const dailyDeal = day => { const n = day * 1103 % DEALS[1].length; let seed = 0; for (let i = 0; i <= n; i++) seed += parseInt(DEALS[1][i], 36); return { seed, draw: 1 }; };

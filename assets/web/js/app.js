@@ -3,7 +3,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
 {
   const $ = i => document.getElementById(i), KEY = 'lull';
   const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0 },
-    sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1 } }, daily: { day: 0, games: {}, done: {} },
+    sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {} },
     twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, games: 0, lines: 0 },
     slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, rules: {} },
     nono: { cur: null, size: 10, solved: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
@@ -25,7 +25,9 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const best = o => Math.max(0, ...Object.values(o));
 
   // ---- the opening screen
+  let homeDay = 0;
   function home() {
+    homeDay = dayNumber();
     const s = data.sol, wins = Object.values(s.stats).reduce((a, g) => a + g.won, 0), count = g => Object.values(g.stats).reduce((a, l) => a + l.won, 0), pics = Object.keys(data.nono.solved).length, solCur = s.kind === 'klondike' ? s.cur : s.games[s.kind], going = solCur && solCur.log?.length && !solCur.done, today = data.daily.done[dayNumber()] || {}, did = Object.keys(today).length;
     const TILES = { 'Five minutes': [['fly', FLY_WORLDS[data.fly.world], best(data.fly.best) ? `Best ${best(data.fly.best)}` : 'Three worlds to fly'], ['run', 'Rooftop Dash', data.run.best ? `Best ${data.run.best.toLocaleString()} m` : 'Run, jump and slide'],
         ['twos', '2048', data.twos.best ? `Best ${data.twos.best.toLocaleString()}` : 'Slide and match'], ['blocks', 'Falling Blocks', data.blocks.cur && data.blocks.cur.score ? 'Game waiting' : data.blocks.best ? `Best ${data.blocks.best.toLocaleString()}` : 'Fill the rows'], ['slap', 'Rat Slap', 'Against Bolt, or two on one phone']],
@@ -43,12 +45,20 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   function numbers() {
     sheet(`<h2 class="h2">Your numbers</h2>${allNumbers(data).map(([t, l]) => `<section class="tally"><h3>${t}</h3>${l.map(([k, v]) => `<p><span>${k}</span><b>${v}</b></p>`).join('')}</section>`).join('')}`);
   }
-  // Today's puzzles. Their games are kept apart from your own, and go when the day does.
-  function daily() {
-    const day = dayNumber(), D = data.daily; if (D.day !== day) { D.day = day; D.games = {}; for (const d of Object.keys(D.done)) if (d < day - 800) delete D.done[d]; save(); }
-    const done = D.done[day] || {}, row = dailyRow(D.done, day), small = { sol: 'Draw one, and it can be won', nono: `A ${dailySize(day)} by ${dailySize(day)} pattern`, sudoku: `${dailyLevel(day)[0].toUpperCase()}${dailyLevel(day).slice(1)}`, mines: 'Medium, and never a guess' };
+  // Today's puzzles, and those of the days before. Their games are kept apart from your own. Only a puzzle solved on its own day counts for the row.
+  function daily(day = dayNumber(), month = dayDate(day).toISOString().slice(0, 7)) {
+    const now = dayNumber(), D = data.daily, solved = d => ({ ...D.late[d], ...D.done[d] });
+    for (const g of Object.keys(DAILY)) if (D.games[g]) { D.games[D.day + '-' + g] = D.games[g]; delete D.games[g]; } // how 0.3 kept them
+    if (D.day !== now) { D.day = now; for (const l of [D.done, D.late]) for (const d of Object.keys(l)) if (d < now - 800) delete l[d]; for (const g of Object.keys(D.games).slice(0, -12)) delete D.games[g]; save(); }
+    const first = Date.UTC(+month.slice(0, 4), +month.slice(5) - 1, 1) / 864e5, last = Date.UTC(+month.slice(0, 4), +month.slice(5), 0) / 864e5, near = n => dayDate(n).toISOString().slice(0, 7), games = Object.fromEntries(Object.keys(DAILY).map(g => [g, D.games[day + '-' + g]]));
+    const cells = [...Array(dayDate(first).getUTCDay()).fill('<i></i>'), ...[...Array(last - first + 1)].map((_, i) => { const d = first + i, n = Object.keys(solved(d)).length; return `<button data-day="${d}" class="${d === day ? 'on' : ''} ${n === 4 ? 'all' : ''}" style="--p:${n * 25}%" ${d > now || d < Math.min(DAILY_FIRST, now) ? 'disabled' : ''} aria-label="${dayDate(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}, ${n} of 4 done"><b>${i + 1}</b></button>`; })];
+    const done = solved(day), row = dailyRow(D.done, now), small = { sol: 'Draw one, and it can be won', nono: `A ${dailySize(day)} by ${dailySize(day)} pattern`, sudoku: `${dailyLevel(day)[0].toUpperCase()}${dailyLevel(day).slice(1)}`, mines: 'Medium, and never a guess' };
     sheet(`<h2 class="h2">${dayDate(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}</h2><div class="nums">${[[row.now, 'Days in a row'], [row.best, 'Longest row'], [row.days, 'Days played']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
-      ${Object.entries(DAILY).map(([k, t]) => `<button class="line" data-d="${k}"><span><b>${t}</b><small>${k in done ? `Done in ${mmss(done[k])}` : D.games[k] ? 'Waiting for you' : small[k]}</small></span><i class="tick ${k in done ? 'on' : ''}">${k in done ? ico('check') : ''}</i></button>`).join('')}`, e => { const g = e.target.closest('[data-d]')?.dataset.d; if (g) { sfx('tap'); closeSheet(); open(g, day); } });
+      ${Object.entries(DAILY).map(([k, t]) => `<button class="line" data-d="${k}"><span><b>${t}</b><small>${k in done ? `Done in ${mmss(done[k])}` : games[k] ? 'Waiting for you' : small[k]}</small></span><i class="tick ${k in done ? 'on' : ''}">${k in done ? ico('check') : ''}</i></button>`).join('')}
+      <div class="cal"><div class="calm"><button data-m="${near(first - 1)}" aria-label="The month before" ${first <= Math.min(DAILY_FIRST, now) ? 'disabled' : ''}>${ico('left')}</button><b>${dayDate(first).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</b><button data-m="${near(last + 1)}" aria-label="The month after" ${last >= now ? 'disabled' : ''}>${ico('right')}</button></div>${[...'SMTWTFS'].map(c => `<span>${c}</span>`).join('')}${cells.join('')}</div>`, e => {
+      const hit = k => e.target.closest(`[data-${k}]`)?.dataset[k], at = $('sheet').firstElementChild.scrollTop; if (hit('day') || hit('m')) { sfx('tap'); daily(+hit('day') || day, hit('m') || month); $('sheet').firstElementChild.scrollTop = hit('day') ? 0 : at; }
+      const g = hit('d'); if (g) { sfx('tap'); closeSheet(); open(g, day); }
+    });
   }
 
   // ---- sheets
@@ -62,9 +72,9 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const guardBoard = e => { const r = e.getBoundingClientRect(); guard(r.top, r.bottom); };
 
   // ---- games: drawn 412 units wide, scaled to the screen
-  const app = { data, daily: 0, today() { goHome(); daily(); },
-    slot: s => app.daily ? { get cur() { return data.daily.games[where] || null; }, set cur(c) { data.daily.games[where] = c; } } : s, // where a game is kept: your own, or today's
-    dailyWon(t) { const d = data.daily.done[app.daily] = data.daily.done[app.daily] || {}, all = Object.keys(d).length; d[where] = d[where] ? Math.min(d[where], t) : t || 1; return all === 3 && Object.keys(d).length === 4 ? 'All four done today' : 'Today’s puzzle solved'; },
+  const app = { data, daily: 0, today() { const d = app.daily; goHome(); daily(d || undefined); },
+    slot: s => app.daily ? { get cur() { return data.daily.games[app.daily + '-' + where] || null; }, set cur(c) { data.daily.games[app.daily + '-' + where] = c; } } : s, // where a game is kept: your own, or today's
+    dailyWon(t) { const l = data.daily[app.daily === dayNumber() ? 'done' : 'late'], d = l[app.daily] = l[app.daily] || {}, all = Object.keys(d).length; d[where] = d[where] ? Math.min(d[where], t) : t || 1; return all === 3 && Object.keys(d).length === 4 ? 'All four done' : 'Puzzle solved'; },
     save, sfx, buzz, say, sheet, closeSheet, sheetOpen: () => !$('sheet').hidden, home: goHome, guard, guardBoard, redraw: () => show(where) };
   function show(g) {
     view?.stop(); view = null; where = g; guard(0, 0);
@@ -77,7 +87,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     try { view = GAMES[g](box, app); }
     catch (e) { // a saved game that can't be read must never lock you out: forget it and start a new one
       console.warn('Lull could not open ' + g, e); const s = app.daily ? data.daily.games : data[g];
-      if (app.daily) delete s[g]; else { s.cur = null; if (s.games) s.games = {}; if (s.boards) s.boards = {}; if (s.past) s.past = []; }
+      if (app.daily) delete s[app.daily + '-' + g]; else { s.cur = null; if (s.games) s.games = {}; if (s.boards) s.boards = {}; if (s.past) s.past = []; }
       box.innerHTML = ''; try { view = GAMES[g](box, app); save(); } catch (e2) { console.warn(e2); where = 'home'; box.hidden = true; $('home').hidden = false; home(); say('This game couldn’t open'); }
     }
   }
@@ -93,7 +103,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     sleep() { view?.pause?.(); save(); Sound.sleep(); },
     get view() { return view; }, data, open
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) window.Lull.sleep(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return window.Lull.sleep(); if (where === 'home' && homeDay !== dayNumber()) { const y = $('home').scrollTop; home(); $('home').scrollTop = y; } }); // a new day has begun since you last looked
   let size = innerWidth + 'x' + innerHeight;
   addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; if (where !== 'home') show(where); });
   addEventListener('contextmenu', e => e.preventDefault());
