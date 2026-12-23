@@ -22,7 +22,7 @@ function allNumbers(d) {
   const add = (t, l) => { l = l.filter(Boolean); if (l.length) out.push([t, l]); }, some = (v, t, x) => v ? [t, x ?? n(v)] : null;
   const row = dailyRow(d.daily.done, dayNumber()); add('Today’s puzzles', [some(row.days, 'Days played'), some(row.now, 'Days in a row'), some(row.best, 'Longest row')]);
   add('Solitaire', [...wins(s[1], 'Draw one'), ...wins(s[3], 'Draw three'), ...wins(s.fc, 'FreeCell'), ...wins(s.s1, 'Spider, one suit'), ...wins(s.s2, 'Spider, two suits'), ...wins(s.s4, 'Spider, four suits'), ...wins(s.tp, 'TriPeaks'), ...wins(s.py, 'Pyramid'), ...wins(s.yk, 'Yukon'), ...wins(s.gf, 'Golf')]);
-  add('Nonogram', [some(Object.keys(d.nono.solved).length, 'Pictures', `${Object.keys(d.nono.solved).length} of ${Pictures.LIST.length}`), some(d.nono.patterns, 'Patterns')]);
+  add('Nonogram', [some(Object.keys(d.nono.solved).length, 'Pictures', `${Object.keys(d.nono.solved).length} of ${Pictures.LIST.length}`), some(Object.keys(d.nono.murals).length, 'Mural pieces', `${Object.keys(d.nono.murals).length} of ${Pictures.PIECES.length}`), some(d.nono.patterns, 'Patterns')]);
   add('Sudoku', SUDOKU_KINDS.flatMap(([kind, name]) => SUDOKU_LEVELS.flatMap(([k, t]) => wins(d.sudoku.stats[sudokuKey(k, kind)], kind === 'classic' ? t : `${name}, ${t.toLowerCase()}`)))); add('Minesweeper', MINE_LEVELS.flatMap(([k, t]) => wins(d.mines.stats[k], t)));
   add('Flyer', [...Object.entries(FLY_WORLDS).map(([k, t]) => some(d.fly.best[k], `${t}, best`)), some(d.fly.flights, 'Flights'), some(d.fly.passed, 'Gates passed')]);
   add('Rooftop Dash', [some(d.run.best, 'Best', n(d.run.best) + ' m'), some(d.run.runs, 'Runs'), some(d.run.metres, 'All together', n(d.run.metres) + ' m'), some(d.run.gems, 'Gems')]);

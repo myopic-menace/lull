@@ -6,7 +6,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {} },
     twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, dig: 0, rush: 0, games: 0, lines: 0 },
     slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, pace: 900, rules: {} },
-    nono: { cur: null, size: 10, solved: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
+    nono: { cur: null, size: 10, solved: {}, murals: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
   try { // take what was saved, keep the shape above
     const o = JSON.parse(localStorage.getItem(KEY)) || {};
     for (const k of ['sound', 'buzz']) if (typeof o[k] === 'boolean') data[k] = o[k];

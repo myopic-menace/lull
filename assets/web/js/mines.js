@@ -7,7 +7,7 @@ const MINE_LEVELS = [['easy', 'Easy', '8 by 10, 10 mines'], ['medium', 'Medium',
 function minesView(el, app) {
   const S = app.data.mines, box = app.slot(S), blank = l => ({ ...Mines.blank(l), t: 0 });
   const dawn = () => { const r = dailyRandom(app.daily, 'mines'); return { ...Mines.open(Mines.blank('medium'), 75, r), t: 0 }; }; // today's field starts open, so it is the same for everyone
-  let s = box.cur && (app.daily ? box.cur.won || box.cur.hit < 0 : !box.cur.won && box.cur.hit < 0) ? { ...box.cur, near: Mines.blank(box.cur.level).near } : app.daily ? { ...dawn(), t: box.cur?.t || 0 } : blank(S.level), flagging = false, left = false, timers = [], p = null, was = [], glide = 0;
+  let s = box.cur && (app.daily || !box.cur.won) ? { ...box.cur, near: Mines.blank(box.cur.level).near } : app.daily ? { ...dawn(), t: box.cur?.t || 0 } : blank(S.level), flagging = false, left = false, timers = [], p = null, was = [], glide = 0;
   const top = barTop(app) + 58, room = footTop(app) - top - 46, W = s.w, big = Mines.BIG.includes(s.level), whole = Math.min(390 / W, room / s.h); // whole: a square's size when all of the field fits
   let c = big ? 37 : whole; const w = big ? 412 : c * W, h = big ? room : c * s.h, y = top + Math.max(0, (room - h) * .4);
   const pic = m => `<svg viewBox="0 0 32 32">${m}</svg>`, later = (f, ms) => timers.push(setTimeout(f, ms));
@@ -64,9 +64,10 @@ function minesView(el, app) {
     const o = s.open[i] ? Mines.around(s, i) : Mines.open(s, i, Math.random); if (o === s) return;
     s = o; draw(); ripple(i); store(); app.sfx(s.hit >= 0 ? 'hit' : 'dig');
     if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => endBox(el, t, `Cleared in ${mmss(s.t)}`, app.daily ? 'Back to today' : 'Play again'), 700); }
-    if (s.hit >= 0) { if (!app.daily) levelStats(S, s.level).played++; app.save(); app.buzz('hit'); later(() => endBox(el, 'That was a mine', 'It happens', 'Try again', ['back', 'Take it back']), 700); }
+    if (s.hit >= 0) { if (!app.daily) levelStats(S, s.level).played++; app.save(); app.buzz('hit'); later(lost, 700); }
   }
   // One slip needn't end a long game: the field goes back to how it was before the tap. It can still be won, but not in a best time.
+  const lost = () => endBox(el, 'That was a mine', 'It happens', 'Try again', ['back', 'Take it back']); // still there when you come back
   function takeBack() {
     if (s.hit < 0) return; const i = s.hit; el.querySelector('.winbox')?.remove(); timers.forEach(clearTimeout); s = { ...s, hit: -1, back: (s.back || 0) + 1, flag: s.flag.map((f, j) => f || j === i) };
     if (!app.daily) { const g = levelStats(S, s.level); g.played = Math.max(0, g.played - 1); } app.sfx('mark'); draw(); store(); app.say('The mine has a flag now');
@@ -92,6 +93,6 @@ function minesView(el, app) {
     if (a === 'mode') { flagging = !flagging; app.sfx('tap'); draw(); } if (a === 'zoom') { size(c < CLOSE - 6 ? CLOSE : whole); app.sfx('tap'); draw(); } if (a === 'hint') hint(); if (a === 'again') start(s.level); if (a === 'back') takeBack(); if (a === 'home') app.home();
     if (a === 'new') levelSheet(app, { levels: MINE_LEVELS, level: S.level, nums: levelNums(S), go: start, note: '<p class="rules">A number says how many mines touch it, corners too. Open every square without one. Tap a number with all its flags down to open the rest around it.</p>' });
   };
-  draw(); if (s.won) endBox(el, 'Puzzle solved', `Cleared in ${mmss(s.t)}`, 'Back to today'); const off = clockFor(el, app, () => s, () => s.mines && s.hit < 0 && !s.won);
+  draw(); if (s.won) endBox(el, 'Puzzle solved', `Cleared in ${mmss(s.t)}`, 'Back to today'); else if (s.hit >= 0) lost(); const off = clockFor(el, app, () => s, () => s.mines && s.hit < 0 && !s.won);
   return { state: () => s, stop() { off(); cancelAnimationFrame(glide); store(); clearTimeout(p?.t); timers.forEach(clearTimeout); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
 }

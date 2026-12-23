@@ -90,9 +90,12 @@
       'Hot cocoa': '...w....w...... ....w....w..... ...w....w...... ..nnnwwwnnnn... .bbbbbbbbbbb... .bbbbbbbbbbbbb. .bbwbbbwbbb..bb .bwwwbwwwbb...b .bbwbbbwbbb...b .bbbbbbbbbb..bb .bbbbbbbbbbbbb. .bbbbbbbbbbb... ..bbbbbbbbb.... sssssssssssss.. .sssssssssss...'
     }
   };
-  const tint = c => COLOR[c.toLowerCase()], filled = c => c >= 'a' && c <= 'z' || c === '#';
+  const tint = (c, pal) => pal ? pal.split(' ')[c.toLowerCase().charCodeAt(0) - 97] : COLOR[c.toLowerCase()], filled = c => c >= 'a' && c <= 'z' || c === '#';
   const full = (r, n) => { return r.length === n ? r : r + [...r.slice(0, n - r.length)].reverse().join(''); };
   const LIST = Object.entries(RAW).flatMap(([n, l]) => Object.entries(l).map(([name, t]) => ({ name, size: +n, art: t.split(' ').map(r => full(r, +n)) })));
-  const api = { LIST, COLOR, tint, filled };
+  // Murals: a big picture cut into twelve 10 by 10 puzzles, three across. A solved piece is saved by its key, so don't rename them either.
+  const all = typeof module !== 'undefined' ? require('./murals.js') : MURALS;
+  const PIECES = all.flatMap(m => { const rows = m.rows.split(' '); return [...Array(12).keys()].map(i => ({ key: `${m.name}-${i + 1}`, mural: m.name, piece: i, size: 10, pal: m.colors, art: rows.slice((i / 3 | 0) * 10, (i / 3 | 0) * 10 + 10).map(r => r.slice(i % 3 * 10, i % 3 * 10 + 10)) })); });
+  const api = { LIST, COLOR, tint, filled, PIECES, MURALS: all.map(m => m.name) };
   if (typeof module !== 'undefined') module.exports = api; else root.Pictures = api;
 })(this);
