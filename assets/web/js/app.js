@@ -63,7 +63,8 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   }
 
   // ---- sheets
-  function sheet(html, click) { $('sheet').hidden = false; $('sheet').firstElementChild.innerHTML = html; $('sheet').firstElementChild.style.paddingBottom = bottom + 22 + 'px'; onSheet = click; }
+  function sheet(html, click) { // another sheet starts at its top. The same one, drawn again, stays where it was
+    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; $('sheet').firstElementChild.style.paddingBottom = bottom + 22 + 'px'; onSheet = click; }
   const closeSheet = () => { $('sheet').hidden = true; onSheet = null; };
   $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else onSheet?.(e); };
 
@@ -94,13 +95,14 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     }
   }
   let three;
-  const need3D = () => three = three || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/three.min.js'; s.onload = ok; s.onerror = no; document.body.append(s); });
-  function open(g, day = 0) { app.daily = day; if (g === 'run') need3D().then(() => show('run')); else show(g); }
+  const need3D = () => three = three || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/three.min.js'; s.onload = ok; s.onerror = e => { three = null; no(e); }; document.body.append(s); });
+  let asked = 0;
+  function open(g, day = 0) { const n = ++asked; app.daily = day; if (g === 'run') need3D().then(() => { if (n === asked && $('sheet').hidden) show('run'); }, () => say('This game couldn’t open')); else show(g); } // unless you went elsewhere while it loaded
   function goHome() { closeSheet(); say(''); app.daily = 0; $('home').scrollTop = 0; show('home'); }
 
   // ---- called from Android, and when the screen changes
   window.Lull = {
-    insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) show(where); },
+    insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) { closeSheet(); show(where); } },
     back() { if (!$('sheet').hidden) { closeSheet(); return true; } if (where === 'home') return false; if (view?.pause?.()) return true; goHome(); return true; },
     start(g) { if (g !== 'today' && !Object.hasOwn(GAMES, g)) return; closeSheet(); if (where === g && !app.daily) return; if (g === 'today') { goHome(); daily(); } else open(g); }, // from a shortcut on the app icon
     sleep() { view?.pause?.(); save(); Sound.sleep(); },
@@ -108,8 +110,8 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) return window.Lull.sleep(); if (where === 'home' && homeDay !== dayNumber()) { const y = $('home').scrollTop; home(); $('home').scrollTop = y; } }); // a new day has begun since you last looked
   let size = innerWidth + 'x' + innerHeight;
-  addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; if (where !== 'home') show(where); });
+  addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; if (where !== 'home') { closeSheet(); show(where); } });
   addEventListener('contextmenu', e => e.preventDefault());
   show('home');
-  (window.requestIdleCallback || setTimeout)(() => need3D()); // ready before it is wanted
+  (window.requestIdleCallback || setTimeout)(() => need3D().catch(() => {})); // ready before it is wanted
 }

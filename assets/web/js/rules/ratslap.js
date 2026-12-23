@@ -45,7 +45,7 @@
     if (slappable(s)) return Object.assign(win(o, who), { last: 'won' });
     if (!o.hands[who].length) return null;
     o.pile.unshift(o.hands[who].shift()); o.burnt++; o.last = 'wrong';
-    if (!o.hands[who].length && o.due < 0 && o.turn === who) { if (o.chances) { o.chances = 0; o.due = o.owner; } else o.turn = 1 - who; }
+    if (!o.hands[who].length && o.due < 0 && o.turn === who) { if (o.chances) { o.chances = 0; o.due = o.owner; } else { o.turn = 1 - who; if (!o.hands[1 - who].length) o.due = 1 - who; } } // nobody has a card left: the pile goes to the other player
     return o;
   }
   // The computer: how long it takes to slap in seconds, or 0 if it misses this one.

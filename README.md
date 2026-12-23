@@ -24,6 +24,7 @@ Small games for a spare moment, and Solitaire. Android, offline, no ads, no perm
 ## Test and release
 1. `node --test test/*.test.js` and `node test/ui.cjs [folder] [jobs]` (plays the app in Chromium; needs Playwright).
    `node tools/monkey.cjs [seconds]` plays every game at random, looking for errors.
+   `node tools/reopen.cjs [seconds]` closes and reopens every sit-down game in the middle, and checks that nothing is lost.
 2. Raise `versionCode` and `versionName` in `AndroidManifest.xml`, add `releases/notes-<version>.md`.
 3. `tools/toolchain.sh` once, then `LULL_KEYS=<folder with lull.p12 and pass.txt> RELEASE=1 ./build.sh`.
 4. Merge to main. `release.yml` checks the signer and publishes the APK.
