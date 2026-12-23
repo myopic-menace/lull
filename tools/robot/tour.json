@@ -1,0 +1,29 @@
+{
+  "app": "com.ev.lull",
+  "home": "^(Five minutes|Sit down)$",
+  "minutes": 16,
+  "explore": 22,
+  "tour": [
+    { "name": "Settings", "steps": ["Settings"], "see": "Your numbers" },
+    { "name": "Your numbers", "steps": ["Settings", "Your numbers"], "see": "Solitaire", "explore": 4 },
+    { "name": "Submarine flyer", "steps": ["~Three worlds to fly", "play:20"] },
+    { "name": "Rooftop Dash", "steps": ["Rooftop Dash", "wait:2500", "play:20"] },
+    { "name": "2048", "steps": ["2048", "swipe:left", "swipe:up", "swipe:right", "swipe:down", "play:16"], "see": "Score" },
+    { "name": "Falling Blocks", "steps": ["Falling Blocks", "play:12"], "see": "Hold" },
+    { "name": "Rat Slap", "steps": ["Rat Slap", "Play a card"], "see": "." },
+    { "name": "Solitaire", "steps": ["Solitaire"], "see": "Moves" },
+    { "name": "Solitaire kinds", "steps": ["Solitaire", "New"], "see": "FreeCell" },
+    { "name": "FreeCell", "steps": ["Solitaire", "New", "FreeCell", "Deal new cards"], "see": "FreeCell|Moves", "explore": 14 },
+    { "name": "Spider", "steps": ["Solitaire", "New", "Spider", "Deal new cards"], "see": "Moves", "explore": 14 },
+    { "name": "TriPeaks", "steps": ["Solitaire", "New", "TriPeaks", "Deal new cards"], "explore": 14 },
+    { "name": "Pyramid", "steps": ["Solitaire", "New", "Pyramid", "Deal new cards"], "explore": 14 },
+    { "name": "Yukon", "steps": ["Solitaire", "New", "Yukon", "Deal new cards"], "explore": 14 },
+    { "name": "Golf", "steps": ["Solitaire", "New", "Golf", "Deal new cards"], "explore": 14 },
+    { "name": "Nonogram", "steps": ["Nonogram"], "see": "Mark empty" },
+    { "name": "Nonogram pictures", "steps": ["Nonogram", "Pictures"], "see": "uncovered" },
+    { "name": "Nonogram murals", "steps": ["Nonogram", "Pictures", "Murals"], "see": "twelve pieces" },
+    { "name": "Sudoku", "steps": ["Sudoku"], "see": "To go" },
+    { "name": "Minesweeper", "steps": ["Minesweeper"], "see": "Mines left" },
+    { "name": "Today's puzzles", "steps": ["Today’s puzzles"], "see": "Days in a row" }
+  ]
+}
