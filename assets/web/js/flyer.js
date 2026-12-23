@@ -139,5 +139,5 @@ function flyerView(el, app) {
   el.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w && w !== kind) { save.world = w; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]')) app.home(); };
   const pause = () => { if (mode !== 'play' || paused) return false; paused = true; q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { if (e.code === 'Space' && !e.target.closest('button,textarea')) { e.preventDefault(); jump(); } }; addEventListener('keydown', key);
-  return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble }), stop() { if (mode === 'play') { mode = 'left'; count(); } cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n) { for (let i = 0; i < n; i++) step(1 / 60); draw(); } };
+  return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble }), stop() { if (mode === 'play') count(); mode = 'left'; cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n) { for (let i = 0; i < n; i++) step(1 / 60); draw(); } };
 }
