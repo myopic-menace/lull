@@ -71,7 +71,7 @@ function runnerView(el, app) {
   const dome = new T.Mesh(new T.IcosahedronGeometry(1.15, 1), new T.MeshBasicMaterial({ color: 0x9FF5EA, transparent: true, opacity: .2, depthWrite: false })); dome.position.y = 1; dome.visible = false; me.add(dome);
   // Where your best run ended: a band of gold across the roofs.
   const line = new T.Group(); put(line, B(5.700, .05, .34), M(0xFFE27A, .9), 0, .05, 0); for (const s of [-1, 1]) { put(line, B(.1, 2.600, .1), M(0xFFE27A, .9), s * 2.950, 1.300, 0); put(line, B(.7, .42, .05), M(0xFFE27A, .9), s * 2.600, 2.350, 0); } line.visible = false; world.add(line);
-  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, climb = 0, floor = 0, came = 0, shown = '', mark = null, fallen = false, R;
+  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, climb = 0, floor = 0, came = 0, shown = '', mark = null, fallen = false, lift = 1, R;
   function reset() { things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = 0; fallen = false; guarded = false; gift = 160; rush = 600; climb = 380 + Math.random() * 160; floor = came = 0; R = { jumps: 0, slides: 0, gaps: 0, powers: 0, roofs: 0 }; mark = null; line.visible = line.done = false; q('#gs').classList.remove('best'); if (mode === 'play' && best > 60) mark = best; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
   const hole = (c, on) => { c.full.visible = !on; c.split.visible = on; c.done = false; };
   // A roof that comes round again far ahead can be a broken one, when nothing stands on it yet.
@@ -157,6 +157,7 @@ function runnerView(el, app) {
     dome.visible = guarded || safe > 0; dome.material.opacity = safe > 0 ? .16 + .14 * Math.sin(t * 24) : .2; dome.rotation.y = t; blob.visible = !chunks.some(c => c.split.visible && Math.abs(c.position.z) < HOLE / 2);
     blob.position.x = px; blob.position.y = floor + .09; blob.scale.setScalar(Math.max(.4, 1 - (y - floor) * .3));
     cam.position.set(px * .55 + (hit > 0 ? Math.sin(t * 80) * hit * .3 : 0), 4 + y * .2, 6.100); cam.lookAt(px * .45, 1.150 + y * .2, -6);
+    lift += ((mode === 'play' ? 0 : 1) - lift) * Math.min(1, dt * 5); cam.setViewOffset(412, H, 0, lift * H * .13, 412, H); // while the card is up, the runner stands above it
     if (mark !== null) { const z = dist - mark; line.visible = z > -85 && z < 4; line.position.z = z; if (z > 0 && !line.done) { line.done = true; app.sfx('win'); q('#gs').classList.add('best'); } }
     if (mode !== 'over') { q('#gs').textContent = Math.floor(dist) + ' m'; q('#gn').textContent = coins; const p = (pull > 0 ? `<span>${ico('magnet')}${Math.ceil(pull)}</span>` : '') + (guarded ? `<span>${ico('shield')}1</span>` : ''); if (p !== shown) q('#pw').innerHTML = shown = p; }
   }
