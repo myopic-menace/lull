@@ -1,10 +1,14 @@
 // One-tap flyer in three worlds. The screen is 412 wide and app.h tall.
 const FLY_WORLDS = { firefly: 'Lantern Night', plane: 'Paper Plane', sub: 'Deep Down' };
 const FLY_MEDALS = [[10, '#C98A5B', 'Bronze'], [25, '#C9D3EA', 'Silver'], [50, '#FFD35C', 'Gold'], [100, '#8FF0E4', 'Starlight']];
+// One goal at a time, as on the rooftops. After the last, the same ones come back larger.
+const FLY_GOALS = [['gates', 5], ['orbs', 5], ['total', 30], ['bubbles', 1], ['near', 2], ['gates', 12], ['orbs', 10], ['total', 80], ['near', 5], ['gates', 20], ['bubbles', 3], ['orbs', 20], ['total', 200], ['gates', 30], ['near', 10]];
+const flyGoal = i => { const [k, n] = FLY_GOALS[i % FLY_GOALS.length]; return [k, Math.round(n * (1 + ((i / FLY_GOALS.length) | 0) * .5))]; };
+const flyWords = (i, sum, kind) => { const [k, n] = flyGoal(i), thing = { firefly: 'sparks', plane: 'stars', sub: 'pearls' }[kind]; return { gates: `Pass ${n} gates in one flight`, orbs: `Catch ${n} ${thing} in one flight`, total: `Pass ${n} gates all together${sum ? `, ${sum} so far` : ''}`, bubbles: n > 1 ? `Get ${n} bubbles in one flight` : 'Get a bubble', near: `Squeeze past the edge of ${n} gates in one flight` }[k]; };
 function flyerView(el, app) {
   const save = app.data.fly;
   el.innerHTML = `<canvas class="full"></canvas><div class="gtop"><button data-a="home" aria-label="All games"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="gs">0</b><span class="coin" id="gx">0</span></div>
-    <div class="gcard glass" id="gc"><p class="h2" id="gn">${FLY_WORLDS[save.world]}</p><p id="gm"></p><div class="medals" id="gd"></div><div class="pick" id="gp">${Object.keys(FLY_WORLDS).map(k => `<button data-w="${k}" aria-label="${FLY_WORLDS[k]}" aria-pressed="${k === save.world}">${scene('fly', { fly: k })}</button>`).join('')}</div></div>`;
+    <div class="gcard glass" id="gc"><p class="h2" id="gn">${FLY_WORLDS[save.world]}</p><p id="gm"></p><div class="medals" id="gd"></div><p class="goal" id="go"></p><div class="pick" id="gp">${Object.keys(FLY_WORLDS).map(k => `<button data-w="${k}" aria-label="${FLY_WORLDS[k]}" aria-pressed="${k === save.world}">${scene('fly', { fly: k })}</button>`).join('')}</div></div>`;
   const cv = el.querySelector('canvas'), x = cv.getContext('2d'), Q = Math.max(1, Math.min(2.500, app.k * (devicePixelRatio || 1))), W = 412, H = app.h, low = H - 915, GW = 66;
   cv.width = W * Q; cv.height = H * Q;
   const rnd = Solitaire.random(5), kind = save.world, TAU = Math.PI * 2;
@@ -77,15 +81,24 @@ function flyerView(el, app) {
     x.restore();
   }
   // ---- play
-  let mode = 'demo', y, v, gates, score, best = save.best[kind] || 0, paused = false, dist = 0, bits = [], t = 0, dead = 0, flap = 0, shake = 0, orbs = [], got = 0, bubble = false, safe = 0; // orbs: things to catch. Five make a bubble that saves you once.
+  let mode = 'demo', y, v, gates, score, best = save.best[kind] || 0, paused = false, dist = 0, bits = [], t = 0, dead = 0, flap = 0, shake = 0, orbs = [], got = 0, bubble = false, safe = 0, made = 0, near = 0, blown = 0, gust = 0, winds = [], pop = null, mark = 0; // orbs: things to catch. Five make a bubble that saves you once.
   const q = s => el.querySelector(s);
-  const gap = () => Math.max(178, 232 - score * 2);
+  const gap = () => Math.max(178, 232 - score * 1.6);
+  // Each world has something of its own once you get going. Deep Down: currents that lift you or pull you down. Paper Plane: a tailwind that hurries you along. Lantern Night: gates that slowly open and close.
+  const goalText = () => { q('#go').textContent = 'Goal: ' + flyWords(save.goal, save.tally, kind); };
+  function goals() { const [k, n] = flyGoal(save.goal); if ({ gates: score, orbs: got, total: save.tally, bubbles: blown, near }[k] < n) return; save.goal++; save.tally = 0; app.save(); app.sfx('win'); app.buzz('tap'); pop = { s: 'Goal done', t: 1.4 }; }
   const medals = () => { q('#gd').innerHTML = FLY_MEDALS.map(([n, c, name]) => `<span class="${best >= n ? 'on' : ''}" style="--m:${c}" aria-label="${name}, ${n}${best >= n ? ', yours' : ''}"><i></i>${n}</span>`).join(''); };
-  function reset() { orbs = []; got = 0; bubble = false; safe = 0; q('#gx').textContent = 0; y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
+  function reset() { made = near = blown = gust = 0; winds = []; pop = null; mark = mode === 'play' && best > 4 ? best + 1 : 0; orbs = []; got = 0; bubble = false; safe = 0; q('#gx').textContent = 0; y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
   function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(H - 225, last.y + (Math.random() - .5) * 380)) : 420; // Further on, some gates drift up and down.
     const n = score + gates.length, drift = mode === 'play' && n > 14 && n % 3 === 0 ? Math.min(46, 16 + n * .6) : 0;
     if (last && Math.random() < .62) orbs.push({ X: X - 118 + GW / 2 + (Math.random() - .5) * 40, y: Math.max(120, Math.min(H - 120, (last.y + m) / 2 + (Math.random() - .5) * 190)) });
-    gates.push({ X, y: m, y0: m, drift, g, done: false }); }
+    made++;
+    if (mode === 'play' && made > 7) {
+      if (kind === 'sub' && made % 3 === 0) winds.push({ X: X - 158, w: 146, dir: Math.random() < .5 ? -1 : 1 });
+      if (kind === 'plane' && made % 5 === 0) winds.push({ X: X - 160, w: 400, dir: 1 });
+    }
+    const wave = kind === 'firefly' && mode === 'play' && made > 7 && made % 2 ? Math.min(26, g - 168) : 0;
+    gates.push({ X, y: m, y0: m, drift, g, g0: g, wave, no: made, close: 99, done: false }); }
   function jump() {
     if (paused) { paused = false; q('#gc').hidden = true; v = -395; return; }
     if (mode === 'demo' || (mode === 'over' && t - dead > .45)) { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = true; }
@@ -97,24 +110,25 @@ function flyerView(el, app) {
     if (safe > 0) return; if (!bubble) return over();
     bubble = false; safe = 1.3; shake = .15; app.sfx('point'); app.buzz('tap'); for (let i = 0; i < 14; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 260, vy: (Math.random() - .5) * 260, l: .6 });
   }
-  function over() { mode = 'over'; dead = t; shake = .3; const had = FLY_MEDALS.filter(m => best >= m[0]).length, top = count(), won = FLY_MEDALS[FLY_MEDALS.filter(m => best >= m[0]).length - 1]; medals(); app.sfx('hit'); app.buzz('hit'); for (let i = 0; i < 18; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 340, vy: (Math.random() - .7) * 340, l: .9 }); q('#gn').textContent = top ? (FLY_MEDALS.filter(m => best >= m[0]).length > had ? `${won[2]} medal` : 'New best') : FLY_WORLDS[kind]; q('#gm').textContent = top ? `${score}. Tap to go again` : `${score} this time, ${best} best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 450); }
+  function over() { mode = 'over'; dead = t; shake = .3; const had = FLY_MEDALS.filter(m => best >= m[0]).length, top = count(), won = FLY_MEDALS[FLY_MEDALS.filter(m => best >= m[0]).length - 1]; medals(); goalText(); app.sfx('hit'); app.buzz('hit'); for (let i = 0; i < 18; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 340, vy: (Math.random() - .7) * 340, l: .9 }); q('#gn').textContent = top ? (FLY_MEDALS.filter(m => best >= m[0]).length > had ? `${won[2]} medal` : 'New best') : FLY_WORLDS[kind]; q('#gm').textContent = top ? `${score}. Tap to go again` : `${score} this time, ${best} best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 450); }
   const BIT = { firefly: '#FFE98A', plane: '#FFFFFF', sub: '#BDF6F2' }[kind];
   function step(dt) {
     t += dt; flap -= dt; shake -= dt;
-    const run = mode !== 'over', sp = run ? 148 + Math.min(60, score * 1.500) : 0;
+    const run = mode !== 'over', wind = winds.find(w => w.X < 110 && w.X + w.w > 110); gust += ((kind === 'plane' && wind ? .3 : 0) - gust) * Math.min(1, dt * 3); const sp = run ? (148 + Math.min(60, score * 1.500)) * (1 + gust) : 0;
     dist += sp * dt;
     if (mode === 'demo') { const n = gates.find(g => g.X + GW > 88); if (y > n.y + 24 && v > -60) { v = -395; flap = .16; } }
-    v = Math.min(620, v + 1350 * dt); y += v * dt;
+    v = Math.min(620, v + (1350 + (kind === 'sub' && wind && run ? wind.dir * 380 : 0)) * dt); y += v * dt;
     if (mode === 'over') y = Math.min(y, H - 55);
     for (const g of gates) {
-      g.X -= sp * dt; if (g.drift) g.y = g.y0 + Math.sin(t * 1.5 + g.y0) * g.drift;
-      if (!g.done && g.X + GW < 100) { g.done = true; if (mode === 'play') { score++; app.sfx('point'); q('#gs').textContent = score; } }
+      g.X -= sp * dt; if (g.drift) g.y = g.y0 + Math.sin(t * 1.5 + g.y0) * g.drift; if (g.wave) g.g = g.g0 + Math.sin(t * 1.9 + g.y0) * g.wave;
+      if (mode === 'play' && g.X < 125 && g.X + GW > 95) g.close = Math.min(g.close, y - 11 - (g.y - g.g / 2), g.y + g.g / 2 - y - 11);
+      if (!g.done && g.X + GW < 100) { g.done = true; if (mode === 'play') { score++; save.tally++; app.sfx('point'); q('#gs').textContent = score; if (g.close > 0 && g.close < 15) { near++; pop = { s: 'Close!', t: .8 }; } if (g.no === mark) { pop = { s: 'New best', t: 1.4 }; app.sfx('win'); } goals(); } }
       if (mode === 'play' && 110 + 15 > g.X && 110 - 15 < g.X + GW && (y - 11 < g.y - g.g / 2 || y + 11 > g.y + g.g / 2)) crash();
     }
     if (gates[0].X < -110) { gates.shift(); add(gates[gates.length - 1].X + 236); }
     if (mode === 'play' && (y > H - 30 || y < -40)) { crash(); if (mode === 'play') { v = y < 0 ? 60 : -520; y = Math.max(-38, Math.min(H - 32, y)); } }
-    safe -= dt;
-    for (const o of orbs) { o.X -= sp * dt; if (mode === 'play' && Math.hypot(o.X - 110, o.y - y) < 31) { o.got = true; got++; q('#gx').textContent = got; app.sfx('gem'); if (got % 5 === 0 && !bubble) { bubble = true; app.sfx('win'); if (got === 5) app.say('A bubble! It saves you once'); } for (let i = 0; i < 7; i++) bits.push({ x: o.X, y: o.y, vx: (Math.random() - .5) * 170, vy: (Math.random() - .5) * 170, l: .45 }); } }
+    safe -= dt; if (pop && (pop.t -= dt) <= 0) pop = null; for (const w of winds) w.X -= sp * dt; winds = winds.filter(w => w.X + w.w > -60);
+    for (const o of orbs) { o.X -= sp * dt; if (mode === 'play' && Math.hypot(o.X - 110, o.y - y) < 31) { o.got = true; got++; q('#gx').textContent = got; app.sfx('gem'); if (got % 5 === 0 && !bubble) { bubble = true; blown++; app.sfx('win'); if (blown === 1) pop = { s: 'A bubble! It saves you once', t: 1.8 }; } goals(); for (let i = 0; i < 7; i++) bits.push({ x: o.X, y: o.y, vx: (Math.random() - .5) * 170, vy: (Math.random() - .5) * 170, l: .45 }); } }
     orbs = orbs.filter(o => !o.got && o.X > -40);
     bits = bits.filter(b => (b.l -= dt) > 0); bits.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; });
   }
@@ -122,11 +136,16 @@ function flyerView(el, app) {
     x.setTransform(Q, 0, 0, Q, 0, 0); x.drawImage(sky, 0, 0, W, H);
     if (shake > 0) x.translate(Math.sin(t * 90) * 5 * shake, Math.cos(t * 70) * 5 * shake);
     for (const [s, k] of strips) { const o = -(dist * k % LW); x.drawImage(s, o, 0, LW, H); if (o + LW < W) x.drawImage(s, o + LW, 0, LW, H); }
-    for (const g of gates) { if (g.X > W + 20) continue; if (kind === 'firefly') { x.drawImage(halo, g.X - 45, g.y - g.g / 2 - 100, 156, 130); x.drawImage(halo, g.X - 45, g.y + g.g / 2 - 30, 156, 130); } x.drawImage(G[0], g.X - 14, g.y - g.g / 2 - TH, GW + 28, TH); x.drawImage(G[1], g.X - 14, g.y + g.g / 2, GW + 28, TH); }
+    if (kind === 'sub') for (const w of winds) if (w.X < W + 20) { // bubbles that rise, or silt that sinks
+      const c = w.dir < 0 ? '190,255,245,' : '4,14,40,', a = x.createLinearGradient(w.X, 0, w.X + w.w, 0); [[0, 0], [.25, 1], [.75, 1], [1, 0]].forEach(([p, k]) => a.addColorStop(p, `rgba(${c}${k * (w.dir < 0 ? .13 : .3)})`)); x.fillStyle = a; x.fillRect(w.X, 0, w.w, H);
+      for (let i = 0; i < 26; i++) { const f = (i * .618) % 1, s = 90 + (i * 37 % 60), yy = (((w.dir * t * s + i * .414 * (H + 40)) % (H + 40)) + H + 40) % (H + 40) - 20, X = w.X + 14 + f * (w.w - 28) + Math.sin(t * 2 + i) * 4; if (w.dir < 0) { x.strokeStyle = 'rgba(214,255,250,.6)'; x.lineWidth = 1.4; x.beginPath(); x.arc(X, yy, 3 + i % 4, 0, TAU); x.stroke(); } else { x.fillStyle = 'rgba(255,214,150,.42)'; x.fillRect(X, yy - 13, 2, 22); } } }
+    if (kind === 'plane' && gust > .02) { x.strokeStyle = '#fff'; x.lineCap = 'round'; for (let i = 0; i < 16; i++) { const s = 620 + i * 53 % 300, X = W + 160 - (t * s + i * 211) % (W + 320), yy = 70 + (i * 173) % (H - 150); x.globalAlpha = gust * 1.7; x.lineWidth = 1.4 + i % 3 * .6; x.beginPath(); x.moveTo(X, yy); x.lineTo(X + 70 + i % 4 * 18, yy); x.stroke(); } x.globalAlpha = 1; }
+    for (const g of gates) { if (g.X > W + 20) continue; if (g.no === mark && mode !== 'demo') { x.strokeStyle = '#FFE27A'; x.lineWidth = 3; x.lineCap = 'butt'; x.setLineDash([7, 7]); x.beginPath(); x.moveTo(g.X + GW / 2, g.y - g.g / 2); x.lineTo(g.X + GW / 2, g.y + g.g / 2); x.stroke(); x.setLineDash([]); } if (kind === 'firefly') { x.drawImage(halo, g.X - 45, g.y - g.g / 2 - 100, 156, 130); x.drawImage(halo, g.X - 45, g.y + g.g / 2 - 30, 156, 130); } x.drawImage(G[0], g.X - 14, g.y - g.g / 2 - TH, GW + 28, TH); x.drawImage(G[1], g.X - 14, g.y + g.g / 2, GW + 28, TH); }
     for (const o of orbs) if (o.X < W + 30) { const k = 1 + Math.sin(t * 4 + o.y) * .07; x.drawImage(orb, o.X - 24 * k, o.y - 24 * k, 48 * k, 48 * k); }
     for (const b of bits) { x.globalAlpha = Math.min(1, b.l * 2); x.fillStyle = BIT; x.beginPath(); x.arc(b.x, b.y, 2.600, 0, TAU); x.fill(); } x.globalAlpha = 1;
     if (safe > 0) x.globalAlpha = .45 + .35 * Math.sin(t * 26);
     hero(t, y, Math.max(-.45, Math.min(1.100, v / 620)), flap); x.globalAlpha = 1;
+    if (pop) { x.save(); x.globalAlpha = Math.min(1, pop.t * 2.5); x.fillStyle = '#fff'; x.shadowColor = 'rgba(4,9,26,.9)'; x.shadowBlur = 10; x.font = '500 21px Jost'; x.fillText(pop.s, 74, Math.max(150, y - 48)); x.restore(); }
     if (bubble) { x.strokeStyle = 'rgba(214,246,242,.8)'; x.lineWidth = 2; x.fillStyle = 'rgba(190,250,245,.16)'; x.beginPath(); x.arc(110, y, 36, 0, TAU); x.fill(); x.stroke(); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.arc(110, y, 29, 3.6, 4.4); x.stroke(); }
   }
   reset(); for (let i = 0; i < 90; i++) step(1 / 60);
@@ -134,10 +153,10 @@ function flyerView(el, app) {
   let raf, last = 0;
   const loop = now => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo')) return; step(dt); draw(); };
   q('#gm').textContent = best ? `Tap to fly. Best ${best}` : 'Tap to fly';
-  medals(); draw(); raf = requestAnimationFrame(loop);
+  medals(); goalText(); draw(); raf = requestAnimationFrame(loop);
   el.onpointerdown = e => { if (!e.target.closest('button')) { e.preventDefault(); jump(); } };
   el.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w && w !== kind) { save.world = w; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]')) app.home(); };
-  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
+  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; goalText(); q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { if (e.code === 'Space' && !e.target.closest('button,textarea')) { e.preventDefault(); jump(); } }; addEventListener('keydown', key);
-  return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble }), stop() { if (mode === 'play') count(); mode = 'left'; cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n) { for (let i = 0; i < n; i++) step(1 / 60); draw(); } };
+  return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble, near, winds, gust, mark }), stop() { if (mode === 'play') count(); mode = 'left'; cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); } };
 }

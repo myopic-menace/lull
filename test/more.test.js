@@ -1,6 +1,6 @@
 // Yukon and Golf, the kinds of Sudoku, nonogram hints, and what must never change: the puzzles of the days gone by.
 const test = require('node:test'), A = require('node:assert'), J = p => require('../assets/web/js/' + p), { random } = J('rules/solitaire.js');
-const Golf = J('rules/golf.js'), Yukon = J('rules/yukon.js'), Sud = J('rules/sudoku.js'), Non = J('rules/nonogram.js'), Mines = J('rules/mines.js'), Rat = J('rules/ratslap.js'), Day = J('daily.js'), DEALS = J('more-deals.js');
+const Golf = J('rules/golf.js'), Yukon = J('rules/yukon.js'), Sud = J('rules/sudoku.js'), Non = J('rules/nonogram.js'), Mines = J('rules/mines.js'), Rat = J('rules/ratslap.js'), Blocks = J('rules/blocks.js'), Day = J('daily.js'), DEALS = J('more-deals.js');
 const seeds = l => { let n = 0; return l.map(x => n += parseInt(x, 36)); };
 
 test('Today’s puzzles are the same ones as when they came out', () => {
@@ -40,4 +40,9 @@ test('Nonogram: every hint is true and names a line that shows it, all the way t
 });
 test('Rat Slap: Bolt settles at your own speed', () => {
   for (const mine of [350, 600, 1100]) { const r = random(mine); let pace = 900, won = 0; for (let i = 0; i < 600; i++) { const ms = mine * (.8 + r() * .4), t = Rat.reaction('match', r, pace) * 1000, me = !t || ms < t; if (i > 100 && me) won++; pace = Rat.learn(pace, me, me ? ms : 0); } const share = won / 500; A.ok(share > .3 && share < .75, mine + ' ' + share); }
+});
+test('Falling Blocks: Dig out ends when the rubble is gone, Two minutes when the time is', () => {
+  const g = Blocks.game(random(4), null, { mode: 'dig' }); A.equal(g.rubble(), Blocks.DIG); for (const r of g.grid.slice(-Blocks.DIG)) A.equal(r.filter(c => !c).length, 1); for (let y = 13; y < 22; y++) A.notEqual(g.grid[y].indexOf(''), g.grid[y - 1].indexOf(''));
+  const back = Blocks.game(random(4), JSON.parse(JSON.stringify(g))); A.equal(back.mode, 'dig'); A.equal(back.rubble(), 10); g.drop(); A.ok(!g.over); g.grid = g.grid.map(r => r.map(c => c === 'G' ? '' : c)); g.drop(); A.ok(g.over && g.won);
+  const q = Blocks.game(random(4), null, { mode: 'rush' }); for (let i = 0; i < 60 * 119; i++) { q.tick(1 / 60); if (q.over) break; if (q.grid[8].some(Boolean)) q.grid = q.grid.map(r => r.map(() => '')); } A.ok(!q.over); for (let i = 0; i < 70; i++) q.tick(1 / 60); A.ok(q.over && q.won); A.equal(q.time, 120);
 });

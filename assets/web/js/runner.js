@@ -1,9 +1,9 @@
 // Three-lane endless runner over city rooftops, in 3D (three.js), as a fox or a robot. The screen is 412 wide and app.h tall.
 const RUNNERS = { fox: 'Fox', robot: 'Robot' };
 // One goal at a time. After the last, the same ones come back larger.
-const RUN_GOALS = [['gems', 15], ['metres', 200], ['jumps', 10], ['gems', 40], ['slides', 8], ['metres', 500], ['gaps', 3], ['powers', 2], ['gems', 80], ['metres', 1000], ['jumps', 30], ['gaps', 8], ['slides', 25], ['gems', 150], ['metres', 1800], ['powers', 6]];
+const RUN_GOALS = [['gems', 15], ['metres', 200], ['jumps', 10], ['gems', 40], ['slides', 8], ['metres', 500], ['gaps', 3], ['powers', 2], ['gems', 80], ['metres', 1000], ['jumps', 30], ['gaps', 8], ['slides', 25], ['gems', 150], ['metres', 1800], ['powers', 6], ['roofs', 3], ['roofs', 8]];
 const runGoal = i => { const [k, n] = RUN_GOALS[i % RUN_GOALS.length]; return [k, Math.round(n * (1 + ((i / RUN_GOALS.length) | 0) * .5))]; };
-const goalWords = i => { const [k, n] = runGoal(i); return { gems: `Pick up ${n} gems in one run`, metres: `Run ${n.toLocaleString()} metres`, jumps: `Jump ${n} times in one run`, slides: `Slide ${n} times in one run`, gaps: `Clear ${n} gaps in one run`, powers: `Pick up ${n} magnets or shields in one run` }[k]; };
+const goalWords = i => { const [k, n] = runGoal(i); return { gems: `Pick up ${n} gems in one run`, metres: `Run ${n.toLocaleString()} metres`, jumps: `Jump ${n} times in one run`, slides: `Slide ${n} times in one run`, gaps: `Clear ${n} gaps in one run`, powers: `Pick up ${n} magnets or shields in one run`, roofs: `Run along ${n} raised roofs in one run` }[k]; };
 let runGL; // one WebGL context, kept between visits
 function runnerView(el, app) {
   const save = app.data.run, H = app.h, NAME = 'Rooftop Dash';
@@ -30,6 +30,7 @@ function runnerView(el, app) {
   const geo = {}, B = (w, h, d) => geo['b' + [w, h, d]] = geo['b' + [w, h, d]] || new T.BoxGeometry(w, h, d), C = (a, b, h, n) => geo['c' + [a, b, h, n]] = geo['c' + [a, b, h, n]] || new T.CylinderGeometry(a, b, h, n || 8);
   const put = (g, ge, m, X, y, z, rx, ry, rz) => { const o = new T.Mesh(ge, m); o.position.set(X, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
   const LANE = 1.700, LEN = 14, N = 8, r = Solitaire.random(4);
+  const TALL = 1.6, FAR = 15, RAMP = 3.4; // a raised roof: how high, how long, and the ramp in front of it
   const HOLE = 3.6; // how wide a gap between two roofs is
   function chunk(i) {
     const g = new T.Group(), full = g.full = new T.Group(), split = g.split = new T.Group(); g.add(full, split); split.visible = false;
@@ -47,11 +48,13 @@ function runnerView(el, app) {
     low() { const g = new T.Group(); put(g, B(1.450, .28, .3), M(K[0]), 0, .66, 0); put(g, B(1.450, .16, .22), M(0xFFF1DC), 0, .4, 0); for (const s of [-1, 1]) put(g, B(.16, .85, .34), M(K[1]), s * .62, .42, 0); return g; },
     high() { const g = new T.Group(); for (const s of [-1, 1]) put(g, B(.2, 2.700, .3), M(K[1]), s * .78, 1.350, 0); put(g, B(1.750, 1.250, .42), M(K[0]), 0, 2.050, 0); put(g, B(1.500, .14, .46), M(0xFFF1DC), 0, 1.600, 0); return g; },
     wall() { const g = new T.Group(); put(g, B(1.450, 2.200, 1.300), M(K[1]), 0, 1.100, 0); put(g, B(1.550, .25, 1.400), M(K[0]), 0, 2.250, 0); put(g, B(1, .8, .06), M(K[0]), 0, 1.200, .66, 0, 0, Math.PI / 4); return g; },
+    roof() { const g = new T.Group(); put(g, B(1.560, TALL, FAR), M(0x5A54A6), 0, TALL / 2, -FAR / 2); for (let i = 0; i < 5; i++) put(g, B(1.560, .05, .14), M(0x8A84D0), 0, TALL + .02, -1.500 - i * 3); for (const s of [-1, 1]) { put(g, B(.08, .1, FAR), M(0xFFD98A, .9), s * .76, TALL + .03, -FAR / 2); for (let i = 0; i < 4; i++) put(g, B(.04, .5, .9), M(0xFFB08A, .8), s * .79, .85, -2.400 - i * 3.400); }
+      const l = Math.hypot(RAMP, TALL), a = Math.atan2(TALL, RAMP); put(g, B(1.500, .12, l), M(0xFF8A5C), 0, TALL / 2 - .05, RAMP / 2, a); for (let i = 1; i < 4; i++) put(g, B(1.500, .06, .16), M(0xFFF1DC), 0, TALL * i / 4 + .05, RAMP * (1 - i / 4), a); return g; },
     coin() { const g = new T.Group(), c = put(g, geo.coin = geo.coin || new T.OctahedronGeometry(.27), M(K[2], .55), 0, .85, 0); g.spin = c; return g; },
     magnet() { const g = new T.Group(), c = g.spin = new T.Group(); c.position.y = 1; for (const s of [-1, 1]) { put(c, B(.2, .42, .2), M(0xE4475E, .35), s * .24, .06, 0); put(c, B(.2, .18, .2), M(0xF4F6FA, .5), s * .24, .36, 0); } put(c, B(.68, .2, .2), M(0xE4475E, .35), 0, -.22, 0); g.add(c); return g; },
     shield() { const g = new T.Group(), c = g.spin = new T.Group(); c.position.y = 1; put(c, C(.42, .42, .1, 6), M(0x4F8FE0, .4), 0, 0, 0, Math.PI / 2); put(c, C(.27, .27, .14, 6), M(0xBAF8F0, .7), 0, 0, 0, Math.PI / 2); g.add(c); return g; }
   };
-  const pool = { low: [], high: [], wall: [], coin: [], magnet: [], shield: [] }; let things = [];
+  const pool = { low: [], high: [], wall: [], coin: [], magnet: [], shield: [], roof: [] }; let things = [];
   const spawn = (k, lane, z, y) => { const o = pool[k].pop() || (o => (world.add(o), o))(make[k]()); o.visible = true; o.position.set(lane * LANE, y || 0, z); things.push({ k, lane, o }); };
   const drop = a => { a.o.visible = false; pool[a.k].push(a.o); };
   // the runner, facing away
@@ -66,13 +69,15 @@ function runnerView(el, app) {
   }
   const blob = new T.Mesh(new T.CircleGeometry(.5, 20), bend(new T.MeshBasicMaterial({ color: 0x0A0820, transparent: true, opacity: .34, depthWrite: false }))); blob.rotation.x = -Math.PI / 2; blob.position.y = .09; world.add(blob);
   const dome = new T.Mesh(new T.IcosahedronGeometry(1.15, 1), new T.MeshBasicMaterial({ color: 0x9FF5EA, transparent: true, opacity: .2, depthWrite: false })); dome.position.y = 1; dome.visible = false; me.add(dome);
-  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, shown = '', fallen = false, R;
-  function reset() { things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = 0; fallen = false; guarded = false; gift = 160; rush = 600; R = { jumps: 0, slides: 0, gaps: 0, powers: 0 }; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
+  // Where your best run ended: a band of gold across the roofs.
+  const line = new T.Group(); put(line, B(5.700, .05, .34), M(0xFFE27A, .9), 0, .05, 0); for (const s of [-1, 1]) { put(line, B(.1, 2.600, .1), M(0xFFE27A, .9), s * 2.950, 1.300, 0); put(line, B(.7, .42, .05), M(0xFFE27A, .9), s * 2.600, 2.350, 0); } line.visible = false; world.add(line);
+  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, climb = 0, floor = 0, came = 0, shown = '', mark = null, fallen = false, R;
+  function reset() { things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = 0; fallen = false; guarded = false; gift = 160; rush = 600; climb = 380 + Math.random() * 160; floor = came = 0; R = { jumps: 0, slides: 0, gaps: 0, powers: 0, roofs: 0 }; mark = null; line.visible = line.done = false; q('#gs').classList.remove('best'); if (mode === 'play' && best > 60) mark = best; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
   const hole = (c, on) => { c.full.visible = !on; c.split.visible = on; c.done = false; };
   // A roof that comes round again far ahead can be a broken one, when nothing stands on it yet.
   function recycle(c) {
     c.position.z -= N * LEN; const z = c.position.z, i = chunks.indexOf(c), before = chunks[(i + N - 1) % N];
-    const on = dist > 250 && !before.split.visible && Math.random() < .3 && !things.some(a => Math.abs(a.o.position.z - z) < 7 + sp * .4); hole(c, on);
+    const on = dist > 250 && !before.split.visible && Math.random() < .3 && !things.some(a => a.o.position.z - (a.k === 'roof' ? FAR : 0) < z + 7 + sp * .4 && a.o.position.z + (a.k === 'roof' ? RAMP : 0) > z - 7 - sp * .4); hole(c, on);
     if (on) { const l = ((Math.random() * 3) | 0) - 1; for (let i = -2; i <= 2; i++) spawn('coin', l, z + i * 1.5, 1.35 - i * i * .22); }
   }
   function row() { // always leaves one lane open or jumpable
@@ -80,6 +85,13 @@ function runnerView(el, app) {
     if (dist - next > rush) { // a clear stretch full of gems, now and then
       rush = dist - next + 650 + Math.random() * 300; const n = 14, turn = Math.random() * 6; for (let i = 0; i < n; i++) { const l = Math.round(Math.sin(turn + i * .55) * 1.2); for (const k of i % 4 === 2 ? [-1, 0, 1] : [Math.max(-1, Math.min(1, l))]) spawn('coin', k, next - i * 1.7); }
       next -= n * 1.7 + 6 + sp * .4; return;
+    }
+    if (dist - next > climb) { // a raised roof, with gems on top. The lanes beside it can always be jumped or slid through
+      const far = 6 + sp * .4; if (!chunks.some(c => c.split.visible && c.position.z < next + far && c.position.z > next - FAR - RAMP - far)) {
+        climb = dist - next + 260 + Math.random() * 260; const l = ((Math.random() * 3) | 0) - 1, z = next - RAMP, others = [-1, 0, 1].filter(x => x !== l); spawn('roof', l, z);
+        for (let i = 0; i < 9; i++) spawn('coin', l, z - 1.500 - i * 1.500, TALL); if (Math.random() < .3) spawn(Math.random() < .5 ? 'magnet' : 'shield', others[0], z - FAR / 2 - 4);
+        for (let d = 1; d < FAR; d += 5 + sp * .3) for (const x of others) if (Math.random() < .5) spawn(Math.random() < .6 ? 'low' : 'high', x, z - d); next = z - FAR - 5 - sp * .55; return;
+      }
     }
     const at = dist - next, free = ((Math.random() * 3) | 0) - 1, hard = Math.min(.75, .35 + dist / 3000);
     for (let l = -1; l <= 1; l++) {
@@ -89,11 +101,13 @@ function runnerView(el, app) {
     }
     next -= 4 + sp * .75 + Math.random() * 5; // further apart as you speed up, so there is always time
   }
-  const act = { left() { lane = Math.max(-1, lane - 1); app.sfx('lane'); }, right() { lane = Math.min(1, lane + 1); app.sfx('lane'); }, up() { if (y < .05) { vy = 8.600; slide = 0; R.jumps++; app.sfx('jump'); } }, down() { if (slide <= 0) R.slides++; slide = .62; app.sfx('slide'); if (y > 0) vy = -13; } };
+  const act = { left() { lane = Math.max(-1, lane - 1); app.sfx('lane'); }, right() { lane = Math.min(1, lane + 1); app.sfx('lane'); }, up() { if (y < floor + .05) { vy = 8.600; slide = 0; R.jumps++; app.sfx('jump'); } }, down() { if (slide <= 0) R.slides++; slide = .62; app.sfx('slide'); if (y > floor) vy = -13; } };
   function start() { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = true; }
   function input(a) { if (paused) { paused = false; q('#gc').hidden = true; } if (mode === 'over') { if (t - dead > .5) start(); return; } if (mode === 'demo') start(); act[a](); }
   // Counts the run and keeps a new best, also when you leave in the middle of one.
   function count() { const m = Math.floor(dist), top = m > best; if (top) best = save.best = m; save.runs++; save.metres += m; save.gems += coins; app.save(); return top; }
+    // How high the ground is under a place in the lanes, from the raised roofs.
+  const under = X => { let h = 0; for (const a of things) if (a.k === 'roof' && Math.abs(a.lane * LANE - X) < .95) { const z = a.o.position.z; if (z >= 0 && z < FAR) h = TALL; else if (z < 0 && z > -RAMP) h = Math.max(h, TALL * (1 + z / RAMP)); } return h; };
   function crash(fell) { // a shield takes the hit for you
     if (safe > 0 && !fell) return; if (!guarded && safe <= 0) return over();
     guarded = false; if (safe <= 0) { app.sfx('clear'); app.buzz('tap'); hit = .2; } safe = Math.max(safe, 1.4); if (fell) { vy = 9.5; y = .06; }
@@ -106,6 +120,8 @@ function runnerView(el, app) {
   const goal = () => { q('#go').textContent = 'Goal: ' + goalWords(save.goal); };
   function brain() { // plays by itself until you do
     if (chunks.some(c => c.split.visible && c.position.z < -HOLE / 2 && c.position.z > -HOLE / 2 - 2 - sp * .08)) return act.up();
+    const beside = things.find(a => a.k === 'roof' && a.o.position.z < 2 && a.o.position.z > -9); if (beside && lane !== beside.lane && Math.abs(lane - beside.lane) === 1 && beside.o.position.z < -RAMP - 1) { lane = beside.lane; return; } // up it goes
+    if (floor > 1 && lane === Math.round(px / LANE)) return;
     const near = things.filter(a => ['low', 'high', 'wall'].includes(a.k) && a.o.position.z < 0 && a.o.position.z > -9), z = near.length ? Math.max(...near.map(a => a.o.position.z)) : 0;
     if (!near.length) return; const at = l => near.find(a => a.lane === l && a.o.position.z > z - 2), c = at(lane);
     if (!c) return;
@@ -123,27 +139,31 @@ function runnerView(el, app) {
         if (o.spin) o.spin.rotation.y = t * 4;
         if (a.k === 'magnet' || a.k === 'shield') { if (Math.abs(z) < .9 && Math.abs(o.position.x - px) < .9 && y < 1.8) { a.gone = true; R.powers++; if (a.k === 'magnet') pull = 9; else guarded = true; if (mode === 'play') { app.sfx('point'); app.buzz('tap'); } } }
         else if (a.k === 'coin') { if (pull > 0 && z > -11 && z < 1) { const f = Math.min(1, dt * 9); o.position.x += (px - o.position.x) * f; o.position.y += (y + .1 - o.position.y) * f; } if (Math.abs(z) < .8 && Math.abs(o.position.x - px) < .8 && Math.abs(o.position.y - y) < 1) { a.gone = true; coins++; if (mode === 'play') app.sfx('gem'); } }
-        else if (mode === 'play' && z > (a.k === 'wall' ? -.95 : -.35) && z < (a.k === 'wall' ? .8 : .35) && Math.abs(o.position.x - px) < 1.050 && !(a.k === 'low' && y > .55) && !(a.k === 'high' && slide > 0)) crash();
-        if (z > 3.200) a.gone = true; }
+        else if (a.k !== 'roof' && mode === 'play' && z > (a.k === 'wall' ? -.95 : -.35) && z < (a.k === 'wall' ? .8 : .35) && Math.abs(o.position.x - px) < 1.050 && !(a.k === 'low' && y > .55) && !(a.k === 'high' && slide > 0)) crash();
+        if (a.k === 'roof') { if (!a.up && floor === TALL && a.lane === lane && z > 1 && z < FAR) { a.up = true; R.roofs++; } if (z > FAR + 4) a.gone = true; } else if (z > 3.200) a.gone = true; }
       things = things.filter(a => !a.gone || (drop(a), false)); if (mode === 'play') goals();
       while (next > -90) row();
     }
-    vy -= 25 * dt; if (!(mode === 'over' && fallen)) y = Math.max(0, y + vy * dt); if (!y) vy = Math.max(0, vy); slide -= dt;
+    vy -= 25 * dt; if (!(mode === 'over' && fallen)) { y += vy * dt; if (y <= floor || (vy <= 0 && y < floor + .3 && floor > 0 && floor < TALL)) { y = floor; vy = Math.max(0, vy); } } slide -= dt;
+    const to = lane * LANE, ahead = px + (to - px) * Math.min(1, dt * 13); // the side of a raised roof is a wall: you bounce back into your own lane
+    if (mode !== 'over' && Math.max(under(to), under(ahead)) - y > .45 && under(px) - y <= .45) { lane = came; hit = Math.max(hit, .12); if (mode === 'play') app.sfx('slip'); } else if (Math.abs(px - to) < .2) came = lane;
+    floor = mode === 'over' ? floor : under(px);
     const ox = px; px += (lane * LANE - px) * Math.min(1, dt * 13);
-    const s = Math.sin(dist * 1.500), air = y > .05;
+    const s = Math.sin(dist * 1.500), air = y > floor + .05;
     me.position.set(px, y, 0); body.rotation.z = (ox - px) * 2.200; body.rotation.y = (ox - px) * 2;
     const k = slide > 0 && !air ? 1 : 0; body.rotation.x += ((k ? 1.250 : mode === 'over' ? .9 : -.1) - body.rotation.x) * Math.min(1, dt * 18); body.position.y = k ? .12 : Math.abs(Math.cos(dist * 1.500)) * .08; body.position.z = k ? -.3 : 0;
     leg[0].rotation.x = air ? .9 : s * 1.050; leg[1].rotation.x = air ? -.6 : -s * 1.050; arm[0].rotation.x = air ? -2 : -s * 1.100; arm[1].rotation.x = air ? -2 : s * 1.100; if (tail) tail.rotation.set(.2 + s * .1, s * .3, 0);
     if (mode === 'over' && fallen) { me.position.y = y = Math.max(-6, y - dt * 9); }
     dome.visible = guarded || safe > 0; dome.material.opacity = safe > 0 ? .16 + .14 * Math.sin(t * 24) : .2; dome.rotation.y = t; blob.visible = !chunks.some(c => c.split.visible && Math.abs(c.position.z) < HOLE / 2);
-    blob.position.x = px; blob.scale.setScalar(Math.max(.4, 1 - y * .3));
+    blob.position.x = px; blob.position.y = floor + .09; blob.scale.setScalar(Math.max(.4, 1 - (y - floor) * .3));
     cam.position.set(px * .55 + (hit > 0 ? Math.sin(t * 80) * hit * .3 : 0), 4 + y * .2, 6.100); cam.lookAt(px * .45, 1.150 + y * .2, -6);
+    if (mark !== null) { const z = dist - mark; line.visible = z > -85 && z < 4; line.position.z = z; if (z > 0 && !line.done) { line.done = true; app.sfx('win'); q('#gs').classList.add('best'); } }
     if (mode !== 'over') { q('#gs').textContent = Math.floor(dist) + ' m'; q('#gn').textContent = coins; const p = (pull > 0 ? `<span>${ico('magnet')}${Math.ceil(pull)}</span>` : '') + (guarded ? `<span>${ico('shield')}1</span>` : ''); if (p !== shown) q('#pw').innerHTML = shown = p; }
   }
   const draw = () => gl.render(world, cam);
   reset(); for (let i = 0; i < 40; i++) step(1 / 60);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let raf, last = 0;
-  const loop = now => { raf = requestAnimationFrame(loop); app.guard(0, mode === 'play' && !paused ? innerHeight : 0); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || window.TEST_STILL) return; step(dt); draw(); };
+  const loop = now => { raf = requestAnimationFrame(loop); app.guard(0, mode === 'play' && !paused ? innerHeight : 0); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || (mode === 'over' && t - dead > 2.500) || window.TEST_STILL) return; step(dt); draw(); }; // a run that is over holds still, and rests the phone
   q('#gm').textContent = 'Swipe to play. Left, right, up to jump, down to slide' + (best ? `. Best ${best.toLocaleString()} m` : '');
   goal(); draw(); raf = requestAnimationFrame(loop);
   let d = null;
@@ -153,5 +173,5 @@ function runnerView(el, app) {
   el.onclick = e => { const h = e.target.closest('[data-h]')?.dataset.h; if (h && h !== save.hero) { save.hero = h; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]')) app.home(); };
   const pause = () => { if (mode !== 'play' || paused) return false; paused = true; q('#gt').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { const a = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code]; if (a && !e.target.closest('textarea')) { e.preventDefault(); input(a); } }; addEventListener('keydown', key);
-  return { pause, think: brain, state: () => ({ mode, paused, lane, dist, y, things, coins, pull, guarded, gaps: chunks.filter(c => c.split.visible).map(c => c.position.z), R }), advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); }, stop() { if (mode === 'play') count(); mode = 'left'; dome.geometry.dispose(); dome.material.dispose(); cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; Object.values(geo).forEach(g => g.dispose()); Object.values(mats).forEach(m => m.dispose()); world.background.dispose(); } };
+  return { pause, think: brain, state: () => ({ mode, paused, lane, dist, y, things, coins, pull, guarded, floor, gaps: chunks.filter(c => c.split.visible).map(c => c.position.z), R }), advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); }, stop() { if (mode === 'play') count(); mode = 'left'; dome.geometry.dispose(); dome.material.dispose(); cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; Object.values(geo).forEach(g => g.dispose()); Object.values(mats).forEach(m => m.dispose()); world.background.dispose(); } };
 }

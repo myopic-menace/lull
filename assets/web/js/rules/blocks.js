@@ -10,9 +10,11 @@
   // When a turn doesn't fit, try these small shifts [x, y] in order.
   const KICK = { '01': [[-1, 0], [-1, -1], [0, 2], [-1, 2]], '10': [[1, 0], [1, 1], [0, -2], [1, -2]], '12': [[1, 0], [1, 1], [0, -2], [1, -2]], '21': [[-1, 0], [-1, -1], [0, 2], [-1, 2]], '23': [[1, 0], [1, -1], [0, 2], [1, 2]], '32': [[-1, 0], [-1, 1], [0, -2], [-1, -2]], '30': [[-1, 0], [-1, 1], [0, -2], [-1, -2]], '03': [[1, 0], [1, -1], [0, 2], [1, 2]] };
   const KICK_I = { '01': [[-2, 0], [1, 0], [-2, 1], [1, -2]], '10': [[2, 0], [-1, 0], [2, -1], [-1, 2]], '12': [[-1, 0], [2, 0], [-1, -2], [2, 1]], '21': [[1, 0], [-2, 0], [1, 2], [-2, -1]], '23': [[2, 0], [-1, 0], [2, -1], [-1, 2]], '32': [[-2, 0], [1, 0], [-2, 1], [1, -2]], '30': [[1, 0], [-2, 0], [1, 2], [-2, -1]], '03': [[-1, 0], [2, 0], [-1, -2], [2, 1]] };
-  // mode: classic gets faster; sprint is forty lines against the clock; calm keeps one slow pace and never ends.
+  const DIG = 10, RUSH = 120; // rows of rubble to clear, seconds to score in
+  // mode: classic gets faster; sprint is forty lines against the clock; calm keeps one slow pace and never ends;
+  // dig begins with rubble ("G") to clear away; rush is two minutes to score in.
   function game(rnd, saved, { mode = 'classic', start = 1 } = {}) { // saved: a game as JSON kept it, to go on with
-    const g = { mode, start, time: 0, combo: 0, four: false, note: '', won: false, grid: Array.from({ length: H }, () => Array(W).fill('')), queue: [], held: '', canHold: true, score: 0, lines: 0, level: mode === 'classic' ? start : mode === 'sprint' ? 3 : 1, over: false, fall: 0, rest: 0, nudges: 0, p: null };
+    const g = { mode, start, time: 0, combo: 0, four: false, note: '', won: false, grid: Array.from({ length: H }, () => Array(W).fill('')), queue: [], held: '', canHold: true, score: 0, lines: 0, level: mode === 'classic' ? start : mode === 'sprint' || mode === 'rush' ? 3 : mode === 'dig' ? 2 : 1, over: false, fall: 0, rest: 0, nudges: 0, p: null };
     const cells = (p = g.p) => SHAPES[p.k].turns[p.r].map(([x, y]) => [p.x + x, p.y + y]);
     const fits = p => cells(p).every(([x, y]) => x >= 0 && x < W && y < H && (y < 0 || !g.grid[y][x]));
     function refill() { while (g.queue.length < 7) { const b = Object.keys(SHAPES); for (let i = 6; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [b[i], b[j]] = [b[j], b[i]]; } g.queue.push(...b); } }
@@ -38,6 +40,7 @@
       g.score += Math.round(([0, 100, 300, 500, 800][n] * (four && g.four ? 1.5 : 1) + (g.combo > 1 ? 50 * (g.combo - 1) : 0) + (clean ? 1000 : 0)) * g.level);
       g.note = clean ? 'All clear' : four ? (g.four ? 'Four again' : 'Four at once') : g.combo > 1 ? `${g.combo} in a row` : ''; if (n) g.four = four;
       g.lines += n; if (g.mode === 'classic') g.level = Math.max(g.start, 1 + Math.floor(g.lines / 10)); g.canHold = true;
+      if (g.mode === 'dig' && !rubble()) { g.over = g.won = true; return full; }
       if (g.mode === 'sprint' && g.lines >= 40) { g.over = g.won = true; return full; }
       spawn(); return full;
     }
@@ -48,14 +51,16 @@
     // Call every frame. Returns the rows cleared, or null while the piece is still falling.
     function tick(dt, soft) {
       if (g.over) return null;
-      g.time += dt; g.fall += dt; const step = soft ? Math.min(.04, pace()) : pace();
+      g.time += dt; if (g.mode === 'rush' && g.time >= RUSH) { g.time = RUSH; g.over = g.won = true; return []; } g.fall += dt; const step = soft ? Math.min(.04, pace()) : pace();
       while (g.fall >= step) { g.fall -= step; if (!down(soft)) { g.fall = 0; break; } }
       if (!fits({ ...g.p, y: g.p.y + 1 })) { g.rest += dt; if (g.rest >= .5) return lock(); }
       return null;
     }
+    const rubble = () => g.grid.filter(r => r.includes('G')).length; // rows of it left
+    if (!saved && mode === 'dig') { let hole = (rnd() * W) | 0; for (let y = H - DIG; y < H; y++) { hole = (hole + 1 + ((rnd() * (W - 1)) | 0)) % W; for (let x = 0; x < W; x++) if (x !== hole) g.grid[y][x] = 'G'; } }
     if (saved) for (const k of Object.keys(g)) { if (k in saved) g[k] = saved[k]; } else spawn();
-    return Object.assign(g, { cells, fits, shift, turn, down, drop, hold, ghost, tick, pace });
+    return Object.assign(g, { cells, fits, shift, turn, down, drop, hold, ghost, tick, pace, rubble });
   }
-  const api = { W, H, HIDDEN: 2, SHAPES, game };
+  const api = { DIG, RUSH, W, H, HIDDEN: 2, SHAPES, game };
   if (typeof module !== 'undefined') module.exports = api; else root.Blocks = api;
 })(this);
