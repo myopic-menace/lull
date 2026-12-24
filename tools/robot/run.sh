@@ -13,6 +13,9 @@ API=36; IMAGE="system-images;android-$API;google_apis;x86_64"
 SDK=$ANDROID_HOME; SM=$SDK/cmdline-tools/latest/bin; export PATH=$SDK/platform-tools:$SDK/emulator:$SM:$PATH
 APP=$(python3 -c 'import json;print(json.load(open("tour.json"))["app"])')
 
+adb() { # the link to the phone drops now and then: wait for it and ask again
+  local i; for i in 1 2 3; do command adb "$@" && return; echo "The phone did not answer: adb ${*:1:4}" >&2; sleep 5; timeout 90 $SDK/platform-tools/adb wait-for-device || tail -5 "$OUT/emulator.log" >&2; done; return 1
+}
 trap '[ $? = 0 ] || { echo "::group::What the emulator said"; tail -n 60 "$OUT/emulator.log"; free -m; pgrep -af qemu | cut -c1-200; echo "::endgroup::"; }' EXIT
 
 echo "::group::Build the robot"
@@ -33,7 +36,9 @@ if [ -z "$(adb devices | grep -w device || true)" ]; then
   for i in 1 2 3; do (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" > "$W/sdk.log" 2>&1 && break; tail -5 "$W/sdk.log"; [ $i = 3 ] && exit 1; sleep 15; done
   for i in 1 2 3; do
     echo no | avdmanager create avd -f -n robot -k "$IMAGE" -d pixel_6 > "$W/avd.log" 2>&1 || cat "$W/avd.log"
-    printf 'hw.ramSize=4096\nhw.cpu.ncore=4\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/robot.avd/config.ini"
+    # The size of a normal phone (411 by 914), drawn with fewer dots: everything is drawn without a graphics card here.
+    sed -i '/^hw.lcd\|^hw.ramSize\|^hw.cpu.ncore\|^skin\|^disk.dataPartition/d' "$ANDROID_AVD_HOME/robot.avd/config.ini"
+    printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.ramSize=4096\nhw.cpu.ncore=3\ndisk.dataPartition.size=6G\nhw.keyboard=yes\n' >> "$ANDROID_AVD_HOME/robot.avd/config.ini"
     emulator -avd robot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none > "$OUT/emulator.log" 2>&1 &
     EMU=$!
     if timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'; then break; fi
@@ -41,13 +46,13 @@ if [ -z "$(adb devices | grep -w device || true)" ]; then
   done
 fi
 adb shell 'settings put global hide_error_dialogs 1; settings put global verifier_verify_adb_installs 0; settings put system screen_off_timeout 1800000; settings put secure show_ime_with_hard_keyboard 1; settings put system accelerometer_rotation 0; cmd uimode night yes; svc power stayon true; wm dismiss-keyguard; input keyevent 82'
+# Google's own apps wake up and update themselves in the first minutes, which takes the whole computer. None of the apps needs them.
+for p in com.google.android.gms com.google.android.googlequicksearchbox com.android.vending com.google.android.apps.messaging com.google.android.apps.photos com.google.android.youtube com.google.android.apps.maps com.google.android.adservices.api com.google.android.apps.wellbeing; do command adb shell pm disable-user --user 0 $p > /dev/null 2>&1 || true; done
+for i in $(seq 40); do [ "$(command adb shell cat /proc/loadavg | cut -d. -f1)" -lt 4 ] && break; sleep 3; done; command adb shell cat /proc/loadavg
 adb install -r "$W/aligned.apk" > /dev/null
 adb shell mkdir -p /data/local/tmp/robot; adb push tour.json /data/local/tmp/robot/tour.json > /dev/null
 echo "::endgroup::"
 
-adb() { # the link to the phone drops now and then: wait for it and ask again
-  local i; for i in 1 2 3; do command adb "$@" && return; echo "The phone did not answer: adb ${*:1:4}" >&2; sleep 5; timeout 90 $SDK/platform-tools/adb wait-for-device || tail -5 "$OUT/emulator.log" >&2; done; return 1
-}
 robot() { # mode
   adb shell am force-stop robot.tapper
   timeout 2700 adb shell am instrument -w -r -e mode "$1" -e part "${PART:-1}" -e parts "${PARTS:-1}" robot.tapper/.Robot | tee "$W/am.log" | sed -un 's/^INSTRUMENTATION_STATUS: say=//p' || true
