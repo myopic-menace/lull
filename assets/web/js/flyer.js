@@ -101,7 +101,7 @@ function flyerView(el, app) {
     const wave = kind === 'firefly' && mode === 'play' && made > 7 && made % 2 ? Math.min(26, g - 168) : 0;
     gates.push({ X, y: m, y0: m, drift, g, g0: g, wave, no: made, close: 99, done: false }); }
   function jump() {
-    if (paused) { paused = false; q('#gc').hidden = true; v = -395; return; }
+    run(); if (paused) { paused = false; q('#gc').hidden = true; v = -395; return; }
     if (mode === 'demo' || (mode === 'over' && t - dead > .45)) { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = true; }
     if (mode === 'play') { v = -395; flap = .16; app.sfx('flap'); for (let i = 0; i < 4; i++) bits.push({ x: 96, y: y + 8, vx: -60 - Math.random() * 60, vy: 20 + Math.random() * 60, l: .5 }); }
   }
@@ -152,12 +152,13 @@ function flyerView(el, app) {
   reset(); for (let i = 0; i < 90; i++) step(1 / 60);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   let raf, last = 0;
-  const loop = now => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo')) return; step(dt); draw(); };
+  const loop = now => { raf = 0; const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo')) return; raf = requestAnimationFrame(loop); step(dt); draw(); }; // rests while nothing moves
+  const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
   q('#gm').textContent = best ? `Tap to fly. Best ${best}` : 'Tap to fly';
-  medals(); goalText(); draw(); raf = requestAnimationFrame(loop);
+  medals(); goalText(); draw(); run();
   el.onpointerdown = e => { if (!e.target.closest('button')) { e.preventDefault(); jump(); } };
   el.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w && w !== kind) { save.world = w; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]')) app.home(); };
-  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; goalText(); q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
+  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; if (score > best) { save.best[kind] = score; app.save(); } goalText(); q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { if (e.code === 'Space' && !e.target.closest('button,textarea')) { e.preventDefault(); jump(); } }; addEventListener('keydown', key);
   return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble, near, winds, gust, mark }), stop() { if (mode === 'play') count(); mode = 'left'; cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); } };
 }

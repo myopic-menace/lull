@@ -30,7 +30,7 @@ const SOL_KINDS = {
         s.f.forEach((p, j) => p.forEach((c, i) => put('f' + j, i, c, top('f' + j), g.y, true)));
         s.t.forEach((p, j) => { const dn = s.down[j], step = Math.min(32, (g.foot - tab - H - dn * 13) / Math.max(1, p.length - dn - 1)); p.forEach((c, i) => put('t' + j, i, c, x(j), tab + Math.min(i, dn) * 13 + Math.max(0, i - dn) * step, i >= dn)); });
       },
-      hint(s) { const t = performance.now(); return S.path(s, 150, () => performance.now() - t > 350) || S.hint(s); },
+      hint: steadyHint(S, (s, stop) => S.way(s, 150, stop)),
       win: s => { const o = []; for (let r = 12; r >= 0; r--) for (let f = 0; f < 4; f++) o.push([s.f[f][r], top('f' + f)]); return o; }
     };
   },

@@ -25,7 +25,8 @@
     if (!canMove(s, from, n, to)) return null;
     const o = copy(s), i = +from[1], j = +to[1]; o.t[j].push(...o.t[i].splice(-n)); o.moves++; o.score = Math.max(0, o.score - 1); settle(o, i); settle(o, j); return o;
   }
-  const canDraw = s => s.s.length > 0 && s.t.every(p => p.length);
+  // Every column needs a card before a new row, unless there are too few cards left to go round.
+  const canDraw = s => s.s.length > 0 && (s.t.every(p => p.length) || s.t.reduce((n, p) => n + p.length, 0) < COLS.length);
   function draw(s) { if (!canDraw(s)) return null; const o = copy(s); o.moves++; for (const i of COLS) { o.t[i].push(o.s.pop()); settle(o, i); } return o; }
   // How orderly the table is. A move is worth making when it raises this, so hints never go round in circles.
   function order(s) {
@@ -47,11 +48,18 @@
     return l;
   }
   function useful(s) { const v = order(s); return moves(s).map(m => ({ ...m, v: order(move(s, m.from, m.n, m.to)) - v })).filter(m => m.v > .01).sort((a, b) => b.v - a.v); }
+  function fill(s) { // the move that fills a gap, so the next row can be dealt
+    const l = moves(s).filter(m => !pile(s, m.to).length).sort((a, b) => pile(s, b.from).length - pile(s, a.from).length)[0]; if (l) return l;
+    const i = COLS.filter(i => s.t[i].length > 1).sort((a, b) => run(s, a) - run(s, b))[0]; return i === undefined ? null : { from: 't' + i, n: 1, to: 't' + s.t.findIndex(p => !p.length) };
+  }
+  const go = (s, m) => move(s, m.from, m.n, m.to);
+  // How orderly the table is once it is ready for the next row.
+  function ready(s) { while (!canDraw(s)) { const m = fill(s); if (!m) break; s = go(s, m); } return order(s); }
   function hint(s) {
-    const [m] = useful(s); if (m) return { from: m.from, n: m.n, to: m.to }; if (canDraw(s)) return { draw: true };
-    if (s.s.length) { const l = moves(s).filter(m => !pile(s, m.to).length).sort((a, b) => pile(s, b.from).length - pile(s, a.from).length)[0]; if (l) return l; // fill a gap so the next row can be dealt
-      const i = COLS.filter(i => s.t[i].length > 1).sort((a, b) => run(s, a) - run(s, b))[0]; if (i !== undefined) return { from: 't' + i, n: 1, to: 't' + s.t.findIndex(p => !p.length) }; }
-    return null;
+    const [m] = useful(s), step = m && { from: m.from, n: m.n, to: m.to }; if (!s.s.length) return step || null;
+    // Filling a gap makes the table worse, and taking that back looks useful. So go on only when it ends in a better table for the next row.
+    if (step) { let o = s; for (let k = m; k; [k] = useful(o)) o = go(o, k); if (won(o) || ready(o) > ready(s) + .01) return step; }
+    return canDraw(s) ? { draw: true } : fill(s);
   }
   function best(s, from, n) {
     const p = pile(s, from), c = p[p.length - n], ok = COLS.map(j => 't' + j).filter(t => canMove(s, from, n, t)), full = ok.filter(t => pile(s, t).length);

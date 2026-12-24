@@ -93,6 +93,6 @@ function minesView(el, app) {
     if (a === 'mode') { flagging = !flagging; app.sfx('tap'); draw(); } if (a === 'zoom') { size(c < CLOSE - 6 ? CLOSE : whole); app.sfx('tap'); draw(); } if (a === 'hint') hint(); if (a === 'again') start(s.level); if (a === 'back') takeBack(); if (a === 'home') app.home();
     if (a === 'new') levelSheet(app, { levels: MINE_LEVELS, level: S.level, nums: levelNums(S), go: start, note: '<p class="rules">A number says how many mines touch it, corners too. Open every square without one. Tap a number with all its flags down to open the rest around it.</p>' });
   };
-  draw(); if (s.won) endBox(el, 'Puzzle solved', `Cleared in ${mmss(s.t)}`, 'Back to today'); else if (s.hit >= 0) lost(); const off = clockFor(el, app, () => s, () => s.mines && s.hit < 0 && !s.won);
+  draw(); if (s.won) endBox(el, 'Puzzle solved', `Cleared in ${mmss(s.t)}`, 'Back to today'); else if (s.hit >= 0) lost(); const off = clockFor(el, app, () => ({ get t() { return s.t; }, set t(v) { s.t = v; if (box.cur) box.cur.t = v; } }), () => s.mines && s.hit < 0 && !s.won);
   return { state: () => s, stop() { off(); cancelAnimationFrame(glide); store(); clearTimeout(p?.t); timers.forEach(clearTimeout); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
 }
