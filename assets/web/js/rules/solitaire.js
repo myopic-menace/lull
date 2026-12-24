@@ -142,6 +142,13 @@
     return null;
   }
 
-  const api = { suit, rank, red, random, deal, pile, canLift, canMove, move, draw, best, useful, hint, way, path, won, canFinish, finishMove };
+  // How the rest plays itself once every card is face up, the deck included: the moves, or null when it isn't certain. (Three cards at a time can still go wrong.)
+  function finishLine(s) {
+    if (won(s) || s.down.some(n => n)) return null; const l = []; let o = s, idle = 0;
+    while (!won(o) && idle < 60) { const m = finishMove(o); if (m) { l.push(m); idle = 0; o = move(o, m.from, m.n, m.to); } else { idle++; o = draw(o); if (!o) break; l.push({ draw: true }); } }
+    if (o && won(o)) return l; const w = way(s, 12); if (!w) return null;
+    o = s; for (const m of w) o = m.draw ? draw(o) : move(o, m.from, m.n, m.to); for (let m; (m = finishMove(o)); o = move(o, m.from, m.n, m.to)) w.push(m); return won(o) ? w : null;
+  }
+  const api = { finishLine, suit, rank, red, random, deal, pile, canLift, canMove, move, draw, best, useful, hint, way, path, won, canFinish, finishMove };
   if (typeof module !== 'undefined') module.exports = api; else root.Solitaire = api;
 })(this);

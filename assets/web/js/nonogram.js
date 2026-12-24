@@ -1,5 +1,6 @@
 // Nonogram, rose on night. Pictures to uncover in three sizes, and endless patterns. A solved picture shows its colours.
 const NONO_SIZES = [[5, 'Small'], [10, 'Medium'], [15, 'Large']];
+const NONO_HARD = new Set(['Anchor', 'Penguin', 'Whale', 'Duckling', 'Moon', 'Umbrella', 'Spider', 'Key', 'Headphones', 'Gold star', 'Dinosaur', 'Banana', 'Guitar', 'Paint palette', 'Jellyfish', 'Lantern', 'Rose', 'Stag beetle', 'Windmill', 'Room 11 key', 'The Last Inn', 'Fleet']); // pictures that take five looks at the whole board or more. test/road.test.js checks the list
 const pictureArt = p => `<svg viewBox="0 0 ${p.size} ${p.size}" aria-hidden="true">${p.art.map((r, y) => [...r].map((c, x) => c === '.' ? '' : `<path d="M${x} ${y}h1.030v1.030h-1.030z" fill="${Pictures.tint(c, p.pal)}"/>`).join('')).join('')}</svg>`;
 // Why the marked squares are certain, in plain words.
 function nonoWhy({ kind, clue, v, how, cells }) {
@@ -20,20 +21,20 @@ function nonogramView(el, app) {
     if (!app.daily && id(c) && !c.done && c.past.length) { S.kept[id(c)] = { ...c, past: c.past.slice(-5) }; for (const k of Object.keys(S.kept).slice(0, -40)) delete S.kept[k]; }
     if (!app.daily && id(p) && S.kept[id(p)]) { box.cur = S.kept[id(p)]; delete S.kept[id(p)]; S.size = box.cur.size; return app.save(); }
     const n = p?.size || (app.daily ? dailySize(app.daily) : S.size);
-    box.cur = { name: p?.name || '', size: n, art: p?.art || Nonogram.make(n, app.daily ? dailyRandom(app.daily, 'nono') : Math.random), t: 0, helped: false, past: [], done: false, ...(p?.key && { key: p.key, mural: p.mural, piece: p.piece, pal: p.pal }) }; if (!app.daily) S.size = n;
+    box.cur = { name: p?.name || '', size: n, art: p?.art || (app.daily ? Nonogram.make(n, dailyRandom(app.daily, 'nono')) : Nonogram.free(n, Math.random)), t: 0, helped: false, past: [], done: false, ...(p?.key && { key: p.key, mural: p.mural, piece: p.piece, pal: p.pal }) }; if (!app.daily) S.size = n;
     box.cur.g = box.cur.art.map(r => [...r].map(() => 0)); app.save();
   }
   const next = () => Pictures.LIST.find(p => p.size === S.size && !S.solved[p.name] && p.name !== S.cur?.name);
   const pieces = m => Pictures.PIECES.filter(p => p.mural === m), found = m => pieces(m).filter(p => S.murals[p.key]).length;
   // The next piece of this mural, then of the others.
   const nextPiece = () => { const at = Pictures.PIECES.findIndex(p => p.key === G.key), l = [...Pictures.PIECES.slice(at + 1), ...Pictures.PIECES.slice(0, at)].filter(p => !S.murals[p.key]); return l.find(p => p.mural === G.mural) || l[0]; };
-  if (!box.cur) begin(app.daily ? null : next());
+  if (!box.cur) { if (!app.daily && !Object.keys(S.solved).length && !S.patterns && !Object.keys(S.murals).length && !Object.keys(S.kept).length) S.size = 5; begin(app.daily ? null : next()); } // the very first one is small
   const G = box.cur, N = G.size, c = Nonogram.clues(G.art.map(r => r.replace(/[A-Z]/g, '.').replace(/[^.]/g, '#'))), CELL = { 5: 54, 10: 30, 15: 21 }[N], font = N === 15 ? 13 : 17, line = font * 1.12;
   const up = Math.max(...c.cols.map(k => k.length)) * line + 6, L = N === 5 ? 98 : 412 - 12 - CELL * N, foot = footTop(app), tools = foot - 82, top0 = barTop(app) + 54;
   const T = top0 + up + Math.max(0, (tools - 46 - top0 - up - CELL * N) / 2); let tool = 1;
   el.innerHTML = `${topBar(app, [['tm', mmss(G.t), 'Time'], ['pn', '', 'Picture'], ['lf', '', 'To fill']])}<div class="nono" style="font-size:${font}px">${c.cols.map((k, x) => `<div class="cc" id="cc${x}" style="left:${L + x * CELL}px;top:${T - up}px;width:${CELL}px;height:${up - 6}px">${k.map(v => `<span>${v}</span>`).join('')}</div>`).join('')}${c.rows.map((k, y) => `<div class="rc" id="rc${y}" style="left:0;top:${T + y * CELL}px;width:${L - 8}px;height:${CELL}px;gap:${N === 15 ? Math.min(5, k.length > 1 ? (L - 17 - k.reduce((a, v) => a + (v > 9 ? 15.7 : 7.9), 0)) / (k.length - 1) : 5) : 8}px">${k.map(v => `<span>${v}</span>`).join('')}</div>`).join('')}
     <div class="ng n${N}" style="left:${L}px;top:${T}px;width:${CELL * N}px;height:${CELL * N}px;grid-template-columns:repeat(${N},1fr)">${G.g.map((r, y) => r.map((_, x) => `<i class="${x % 5 === 4 && x < N - 1 ? 'gx' : ''} ${y % 5 === 4 && y < N - 1 ? 'gy' : ''}"><b></b></i>`).join('')).join('')}</div></div>
-    <p class="tip" style="top:${T + CELL * N + 12}px"></p><div class="tools2" style="top:${tools}px"><button data-t="1">${ico('fill')}Fill</button><button data-t="2">${ico('cross')}Mark empty</button></div><div class="tools2 ${G.mural ? '' : 'one'}" style="top:${tools}px" hidden>${G.mural ? '<button class="pill plain" data-a="mural">See the mural</button>' : ''}<button class="pill" data-a="next">${app.daily ? 'Back to today' : G.mural ? 'Next piece' : G.name ? 'Next picture' : 'Next pattern'}</button></div>${footBar(app, [...(app.daily ? [] : [['pics', 'grid', 'Pictures']]), ['hint', 'hint', 'Hint'], ['undo', 'undo', 'Undo']])}`;
+    ${N > 5 ? `<div class="at" hidden style="left:0;width:${L + CELL * N}px;height:${CELL}px"></div><div class="at" hidden style="top:${T - up}px;height:${up + CELL * N}px;width:${CELL}px"></div>` : ''}<p class="tip" style="top:${T + CELL * N + 12}px"></p><div class="tools2" style="top:${tools}px"><button data-t="1">${ico('fill')}Fill</button><button data-t="2">${ico('cross')}Mark empty</button></div><div class="tools2 ${G.mural ? '' : 'one'}" style="top:${tools}px" hidden>${G.mural ? '<button class="pill plain" data-a="mural">See the mural</button>' : ''}<button class="pill" data-a="next">${app.daily ? 'Back to today' : G.mural ? 'Next piece' : G.name ? 'Next picture' : 'Next pattern'}</button></div>${footBar(app, [...(app.daily ? [] : [['pics', 'grid', 'Pictures']]), ['hint', 'hint', 'Hint'], ['undo', 'undo', 'Undo']])}`;
   const q = x => el.querySelector(x), cells = [...el.querySelectorAll('.ng b')], total = [...G.art.join('')].filter(Pictures.filled).length;
   let drawn = false;
   const flash = id => { const n = +id.slice(2), row = id[0] === 'r'; if (!matchMedia('(prefers-reduced-motion:reduce)').matches) for (let i = 0; i < N; i++) cells[row ? n * N + i : i * N + n].animate([{ filter: 'none' }, { filter: 'brightness(1.5)', offset: .35 }, { filter: 'none' }], { duration: 340, delay: i * 18 }); };
@@ -55,17 +56,19 @@ function nonogramView(el, app) {
     if (!G.done && Nonogram.solved(c, G.g)) { G.done = true; if (G.helped === false && !app.daily) S.clean++; G.was = S.murals[G.key] || S.solved[G.name] || 0; G.g = G.art.map(r => [...r].map(v => Pictures.filled(v) ? 1 : 2)); if (app.daily) app.dailyWon(G.t); else if (G.key) S.murals[G.key] = Math.min(G.t, S.murals[G.key] || 1e9) || 1; else if (G.name) S.solved[G.name] = Math.min(G.t, S.solved[G.name] || 1e9) || 1; else S.patterns++; app.sfx('win'); app.buzz('win'); }
     draw(); app.save();
   }
-  let paint = null;
+  let paint = null; const at = [...el.querySelectorAll('.at')]; // two bands that show which row and column is under your finger
+  const aim = h => { if (!at.length) return; at.forEach(d => { d.hidden = !h; }); if (h) { at[0].style.top = T + h[1] * CELL + 'px'; at[1].style.left = L + h[0] * CELL + 'px'; } };
   const hit = e => { const [x, y] = unit(el, e), a = Math.floor((x - L) / CELL), b = Math.floor((y - T) / CELL); return a >= 0 && a < N && b >= 0 && b < N ? [a, b] : null; };
   const set = ([x, y], v) => { G.g[y][x] = v; app.sfx(v === 1 ? 'mark' : 'slip'); after(v === 1); };
-  el.onpointerdown = e => { const h = !G.done && !paint && hit(e); if (!h) return; keep(); const was = G.g[h[1]][h[0]]; paint = { id: e.pointerId, v: was === tool ? 0 : tool, over: was, from: h, axis: '' }; set(h, paint.v); };
+  el.onpointerdown = e => { const h = !G.done && !paint && hit(e); if (!h) return; keep(); const was = G.g[h[1]][h[0]]; paint = { id: e.pointerId, v: was === tool ? 0 : tool, over: was, from: h, axis: '' }; aim(h); set(h, paint.v); };
   el.onpointermove = e => { // a drag keeps to the row or column it began in, and only changes squares like the first one
     if (!paint || e.pointerId !== paint.id || G.done) return; const h = hit(e); if (!h) return; const [a, b] = paint.from;
     if (!paint.axis && (h[0] !== a || h[1] !== b)) paint.axis = Math.abs(h[0] - a) >= Math.abs(h[1] - b) ? 'x' : 'y'; if (!paint.axis) return;
-    const to = paint.axis === 'x' ? h[0] : h[1], at = paint.axis === 'x' ? a : b, d = Math.sign(to - at);
-    for (let i = at; i !== to + d && !G.done; i += d || 1) { const p = paint.axis === 'x' ? [i, b] : [a, i]; if (G.g[p[1]][p[0]] === paint.over && paint.over !== paint.v) set(p, paint.v); if (!d) break; }
+    const to = paint.axis === 'x' ? h[0] : h[1], from = paint.axis === 'x' ? a : b, d = Math.sign(to - from);
+    aim(paint.axis === 'x' ? [to, b] : [a, to]);
+    for (let i = from; i !== to + d && !G.done; i += d || 1) { const p = paint.axis === 'x' ? [i, b] : [a, i]; if (G.g[p[1]][p[0]] === paint.over && paint.over !== paint.v) set(p, paint.v); if (!d) break; }
   };
-  el.onpointerup = el.onpointercancel = e => { if (paint?.id === e.pointerId) paint = null; };
+  el.onpointerup = el.onpointercancel = e => { if (paint?.id === e.pointerId) { paint = null; aim(); } };
   function hint() {
     const wrong = G.g.flat().findIndex((v, i) => v && (v === 1) !== Pictures.filled(G.art[(i / N) | 0][i % N])); 
     const h = wrong < 0 && Nonogram.reason(c, G.g); if (wrong < 0 && !h) return;
@@ -89,7 +92,7 @@ function nonogramView(el, app) {
     const l = Pictures.LIST.filter(p => p.size === S.size);
     app.sheet(`<h2 class="h2">Pictures</h2><div class="seg">${NONO_SIZES.map(([n, t]) => `<button data-z="${n}" aria-pressed="${n === tab}">${t}<small>${n} by ${n}</small></button>`).join('')}<button data-z="mural" aria-pressed="${tab === 'mural'}">Murals<small>12 pieces</small></button></div>${tab === 'mural' ? `<p class="rules">Big pictures in twelve pieces. Each piece is a 10 by 10 puzzle.</p>${murals()}` : `
       <p class="rules">${l.filter(p => S.solved[p.name]).length} of ${l.length} uncovered</p><button class="pill wide" data-n="1">Surprise pattern</button>${S.kept.pattern ? '<button class="pill plain wide" data-k="1">Go on with your pattern</button>' : ''}${switchRow('cross', 'Mark empty squares for me', 'When a row or column has all its squares', S.cross)}${howRow('nono')}
-      <div class="pics">${l.map((p, i) => `<button data-p="${p.name}" class="${G.name === p.name && !G.done ? 'on' : ''}" aria-label="${S.solved[p.name] ? p.name : 'Picture ' + (i + 1)}${begun(p.name) ? ', begun' : ''}">${S.solved[p.name] ? pictureArt(p) : `<b class="${begun(p.name) ? 'begun' : ''}">${i + 1}</b>`}</button>`).join('')}</div>`}`, e => {
+      ${S.size > 5 ? '<p class="rules">A star marks the hard ones.</p>' : ''}<div class="pics">${l.map((p, i) => `<button data-p="${p.name}" class="${NONO_HARD.has(p.name) ? 'tough ' : ''}${G.name === p.name && !G.done ? 'on' : ''}" aria-label="${S.solved[p.name] ? p.name : 'Picture ' + (i + 1)}${NONO_HARD.has(p.name) ? ', a hard one' : ''}${begun(p.name) ? ', begun' : ''}">${S.solved[p.name] ? pictureArt(p) : `<b class="${begun(p.name) ? 'begun' : ''}">${i + 1}</b>`}</button>`).join('')}</div>`}`, e => {
       const z = e.target.closest('[data-z]')?.dataset.z, p = e.target.closest('[data-p]')?.dataset.p, go = f => { app.closeSheet(); f(); app.redraw(); };
       if (e.target.closest('[data-o]')) { S.cross = !S.cross; app.sfx('tap'); app.save(); pictures(tab); if (S.cross && !G.done) { crossOut(); draw(); } }
       const m = e.target.closest('[data-m]')?.dataset.m, c = !m && e.target.closest('[data-c]')?.dataset.c; if (m) { app.sfx('tap'); large(m); } if (c) { if (c === G.key && !G.done) app.closeSheet(); else go(() => begin(Pictures.PIECES.find(o => o.key === c))); }

@@ -51,6 +51,14 @@
     });
     return found.sort((a, b) => a.cost - b.cost)[0] || null;
   }
+  // The same without the mirror, so that no half gives the other away. The patterns of the day keep to the mirrored ones below.
+  function free(size, rnd) {
+    for (;;) {
+      const g = Array.from({ length: size }, () => Array.from({ length: size }, () => rnd() < .56));
+      const s = g.map((r, y) => r.map((v, x) => { let n = 0, all = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (g[y + a] && x + b >= 0 && x + b < size) { all++; if (g[y + a][x + b]) n++; } return n > all * .56 ? true : n < all * .34 ? false : v; }));
+      const pic = s.map(r => r.map(v => v ? '#' : '.').join('')), c = clues(pic); if (c.rows.every(r => r.length) && c.cols.every(r => r.length) && [...c.rows, ...c.cols].reduce((n, l) => n + l.length, 0) >= size * (size > 5 ? 4 : 2.8) && solve(c).done) return pic;
+    }
+  }
   // An endless supply: mirrored random shapes that can be solved without guessing.
   function make(size, rnd) {
     for (;;) {
@@ -60,6 +68,6 @@
       const c = clues(pic); if (c.rows.every(r => r.length) && c.cols.every(r => r.length) && [...c.rows, ...c.cols].reduce((n, l) => n + l.length, 0) >= size * (size > 5 ? 4 : 2.8) && solve(c).done) return pic; // several clues to a line, so it takes some thought
     }
   }
-  const api = { clues, line, solve, solved, lineDone, doneClues, hint, reason, make };
+  const api = { clues, line, solve, solved, lineDone, doneClues, hint, reason, make, free };
   if (typeof module !== 'undefined') module.exports = api; else root.Nonogram = api;
 })(this);

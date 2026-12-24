@@ -2,11 +2,30 @@
 const SOL_NAMES = { klondike: 'Klondike', freecell: 'FreeCell', spider: 'Spider', tripeaks: 'TriPeaks', pyramid: 'Pyramid', yukon: 'Yukon', golf: 'Golf' };
 // A hint that has found a way to win keeps to it: the line is remembered, and followed for as long as you do.
 function steadyHint(S, look) {
-  const line = new Map(), key = s => JSON.stringify([s.t, s.f, s.s?.length, s.w?.at(-1)]);
+  const line = new Map(), key = s => JSON.stringify([s.t, s.down, s.f, s.s?.length, s.w?.at(-1)]);
   return s => {
     const known = line.get(key(s)); if (known) return known;
     const t = performance.now(), l = look(s, () => performance.now() - t > 350); if (!l || !l.length) { const h = S.hint(s, 1); return h && l === false ? { ...h, lost: true } : h; }
     line.clear(); let o = s; for (const m of l) { line.set(key(o), m); o = m.draw ? S.draw(o) : S.move(o, m.from, m.n, m.to); } return l[0];
+  };
+}
+// Spider takes longer to think through, so it looks a little at a time while the table stays alive. look(s) gives step(): undefined while it
+// is still looking, then a move, with `unsure` when no way to win was found in time, or null when there is nothing to play.
+const SPIDER_WIDE = { 1: [12, 12, 30, 60, 160], 2: [40, 40, 60, 80, 120, 200], 4: [120, 120, 200] }; // how many tables to keep at each go
+function spiderLook(cur) {
+  const S = Spider, line = new Map(), key = s => JSON.stringify([s.t, s.down, s.s.length]);
+  const learn = (s, l) => { line.clear(); for (const m of l) { line.set(key(s), m); s = m.draw ? S.draw(s) : S.move(s, m.from, m.n, m.to); } };
+  const known = cur && cur.suits === 4 && SPIDER_LINES[cur.seed]; // these were worked out beforehand
+  if (known) learn(S.deal(cur.seed, 4, Solitaire.random), known.match(/-|.../g).map(m => m === '-' ? { draw: true } : { from: 't' + m[0], n: m.charCodeAt(1) - 65, to: 't' + m[2] }));
+  let vain = false; // the last look found nothing, so the next one is shorter
+  return s => {
+    const wide = SPIDER_WIDE[s.suits], t = performance.now(); let q = null, go = 0;
+    return () => {
+      const k = line.get(key(s)); if (k) return k;
+      q = q || S.search(s, wide[go], go++); const l = q.step(); if (l) { vain = false; learn(s, l); return l[0]; }
+      if (l === null) q = null; if (performance.now() - t < (vain ? 2500 : 8000) && (q || go < wide.length)) return undefined; vain = true;
+      const h = S.hint(s) || S.moves(s)[0]; return h ? { ...h, unsure: true } : null;
+    };
   };
 }
 const spiderSure = suits => SPIDER_DEALS[suits].length >= 40; // enough deals known to be winnable to deal only those
@@ -30,7 +49,7 @@ const SOL_KINDS = {
         s.f.forEach((p, j) => p.forEach((c, i) => put('f' + j, i, c, top('f' + j), g.y, true)));
         s.t.forEach((p, j) => { const dn = s.down[j], step = Math.min(32, (g.foot - tab - H - dn * 13) / Math.max(1, p.length - dn - 1)); p.forEach((c, i) => put('t' + j, i, c, x(j), tab + Math.min(i, dn) * 13 + Math.max(0, i - dn) * step, i >= dn)); });
       },
-      hint: steadyHint(S, (s, stop) => S.way(s, 150, stop)),
+      hint: steadyHint(S, (s, stop) => S.way(s, 150, stop)), finish: s => S.finishLine(s), keepTop: true,
       win: s => { const o = []; for (let r = 12; r >= 0; r--) for (let f = 0; f < 4; f++) o.push([s.f[f][r], top('f' + f)]); return o; }
     };
   },
@@ -59,7 +78,7 @@ const SOL_KINDS = {
         s.f.forEach((p, j) => p.forEach((c, i) => put('f' + j, i, c, x(0) + j * 21, g.y, true, j * 13)));
         s.t.forEach((p, j) => { const dn = s.down[j], room = g.foot - tab - H, d = Math.min(9, room / 24), step = Math.min(31, (room - dn * d) / Math.max(1, p.length - dn - 1)); p.forEach((c, i) => put('t' + j, i, c, x(j), tab + Math.min(i, dn) * d + Math.max(0, i - dn) * step, i >= dn)); });
       },
-      hint: s => S.hint(s),
+      look: spiderLook(cur),
       win: s => { const o = []; for (let i = 0; i < 13; i++) for (let j = 0; j < 8; j++) o.push([s.f[j][i], x(0) + j * 21]); return o; }
     };
   },

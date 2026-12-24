@@ -7,12 +7,12 @@ const flyGoal = i => { const [k, n] = FLY_GOALS[i % FLY_GOALS.length]; return [k
 const flyWords = (i, sum, kind) => flySay(...flyGoal(i), kind, sum);
 const flySay = (k, n, kind, sum) => { const thing = { firefly: 'sparks', plane: 'stars', sub: 'pearls' }[kind]; return { gates: `Pass ${n} gates in one flight`, orbs: `Catch ${n} ${thing} in one flight`, total: `Pass ${n} gates all together${sum ? `, ${sum} so far` : ''}`, bubbles: n > 1 ? `Get ${n} bubbles in one flight` : 'Get a bubble', near: `Squeeze past the edge of ${n} gates in one flight` }[k]; };
 function flyerView(el, app) {
-  const save = app.data.fly;
+  const save = app.data.fly, RACE = app.racing, rivals = RACE ? app.rivals('fly') : []; // RACE: the day of the race, or 0
   el.innerHTML = `<canvas class="full"></canvas><div class="gtop"><button data-a="home" aria-label="All games"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="gs">0</b><span class="coin" id="gx">0</span></div>
-    <div class="gcard glass" id="gc"><p class="h2" id="gn">${FLY_WORLDS[save.world]}</p><p id="gm"></p><div class="medals" id="gd"></div><p class="goal" id="go"></p><div class="pick" id="gp">${Object.keys(FLY_WORLDS).map(k => `<button data-w="${k}" aria-label="${FLY_WORLDS[k]}" aria-pressed="${k === save.world}">${scene('fly', { fly: k })}</button>`).join('')}</div></div>`;
+    <div class="gcard glass" id="gc"><p class="h2" id="gn">${RACE ? 'Race of the day' : FLY_WORLDS[save.world]}</p><p id="gm"></p><div class="medals" id="gd" ${RACE ? 'hidden' : ''}></div><p class="goal" id="go"></p><div class="race" id="gr"><button class="pill plain" data-race="${RACE ? '' : 1}">${RACE ? 'Fly freely' : 'Race of the day'}</button></div><div class="pick" id="gp" ${RACE ? 'hidden' : ''}>${Object.keys(FLY_WORLDS).map(k => `<button data-w="${k}" aria-label="${FLY_WORLDS[k]}" aria-pressed="${k === save.world}">${scene('fly', { fly: k })}</button>`).join('')}</div></div>`;
   const cv = el.querySelector('canvas'), x = cv.getContext('2d'), Q = Math.max(1, Math.min(2.500, app.k * (devicePixelRatio || 1))), W = 412, H = app.h, low = H - 915, GW = 66;
   cv.width = W * Q; cv.height = H * Q;
-  const rnd = Solitaire.random(5), kind = save.world, TAU = Math.PI * 2;
+  const rnd = Solitaire.random(5), kind = RACE ? raceWorld(RACE) : save.world, TAU = Math.PI * 2;
   const sheet = (w, h, f) => { const c = document.createElement('canvas'); c.width = w * Q; c.height = h * Q; const g = c.getContext('2d'); g.scale(Q, Q); f(g); c.w = w; c.h = h; return c; };
   const lin = (g, y0, y1, ...s) => { const a = g.createLinearGradient(0, y0, 0, y1); s.forEach((c, i) => a.addColorStop(i / (s.length - 1), c)); return a; };
   const rr = (g, a, b, w, h, r) => { g.beginPath(); g.roundRect(a, b, w, h, r); };
@@ -20,7 +20,9 @@ function flyerView(el, app) {
   // ---- scenery: a still sky, then strips that repeat every 824 units
   const LW = 824;
   let sky, strips = [];
-  const ridge = (col, base, amp, seed, extra) => sheet(LW, H, g => {
+  // Only the part with something on it is drawn, which makes a world open faster. top: where on the screen it begins.
+  const part = (from, to, f) => { const a = Math.max(0, Math.floor(from)), c = sheet(LW, Math.min(H, Math.ceil(to)) - a, g => { g.translate(0, -a); f(g); }); c.top = a; return c; };
+  const ridge = (col, base, amp, seed, extra) => part(base + low - amp - 230, H, g => {
     base += low;
     const f = X => base + amp * (Math.sin(X / LW * TAU * 2 + seed) * .5 + Math.sin(X / LW * TAU * 5 + seed * 2) * .28 + Math.sin(X / LW * TAU * 11 + seed) * .12);
     g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let X = 0; X <= LW; X += 4) g.lineTo(X, f(X)); g.lineTo(LW, H); g.fill();
@@ -37,7 +39,7 @@ function flyerView(el, app) {
     sky = sheet(W, H, g => { g.fillStyle = lin(g, 0, H, '#3D7FC4', '#86B9E3', '#F7D9C0', '#FBC6A0'); g.fillRect(0, 0, W, H); g.drawImage(glow(210, 'rgba(255,246,214,.9)'), -60, 330, 420, 420); g.fillStyle = '#FFF6DC'; g.beginPath(); g.arc(150, 540, 40, 0, TAU); g.fill(); });
     const cloud = (g, X, y, k, c) => { g.fillStyle = c; g.beginPath(); [[0, 0, 26], [28, -14, 32], [62, -6, 28], [90, 2, 20], [-24, 6, 18]].forEach(([a, b, r]) => { g.moveTo(X + a * k + r * k, y + Math.min(b, 24 - r) * k); g.arc(X + a * k, y + Math.min(b, 24 - r) * k, r * k, 0, TAU); }); g.roundRect(X - 42 * k, y - 8 * k, 152 * k, 32 * k, 16 * k); g.fill(); }; // flat below, round everywhere else
     const town = (g, f, col, win, n, hh) => { const flat = []; for (let i = 0; i < n; i++) { const w = LW / n - 3, X = i * LW / n, h = hh * (.35 + rnd() * .75), y = f(X) - h; g.fillStyle = col; g.fillRect(X, y, w, h + 200); if (rnd() >= .5) flat.push([X + w / 2, y]); else { g.beginPath(); g.moveTo(X - 2, y); g.lineTo(X + w / 2, y - w * .45); g.lineTo(X + w + 2, y); g.fill(); } g.fillStyle = win; for (let a = 8; a < h; a += 15) for (let b = 7; b < w - 7; b += 12) if (rnd() < .5) g.fillRect(X + b, y + a, 5, 8); } return flat; };
-    strips = [[sheet(LW, H, g => { for (let i = 0; i < 7; i++) cloud(g, 50 + i * 110 + rnd() * 20, 130 + rnd() * 380, .55 + rnd() * .55, 'rgba(255,255,255,.72)'); }), .06], [ridge('#9AA9CF', 760, 10, 2, (g, f) => { const l = town(g, f, '#9AA9CF', 'rgba(255,240,210,.5)', 20, 150), p = l.filter(p => p[0] > 60 && p[0] < LW - 60).sort((a, b) => a[1] - b[1])[0]; if (p) cat(g, p[0], p[1] + 1, 42); }), .18], [ridge('#5F6FA6', 850, 10, 4, (g, f) => town(g, f, '#5F6FA6', 'rgba(255,226,170,.8)', 14, 170)), .42]];
+    strips = [[part(0, 600, g => { for (let i = 0; i < 7; i++) cloud(g, 50 + i * 110 + rnd() * 20, 130 + rnd() * 380, .55 + rnd() * .55, 'rgba(255,255,255,.72)'); }), .06], [ridge('#9AA9CF', 760, 10, 2, (g, f) => { const l = town(g, f, '#9AA9CF', 'rgba(255,240,210,.5)', 20, 150), p = l.filter(p => p[0] > 60 && p[0] < LW - 60).sort((a, b) => a[1] - b[1])[0]; if (p) cat(g, p[0], p[1] + 1, 42); }), .18], [ridge('#5F6FA6', 850, 10, 4, (g, f) => town(g, f, '#5F6FA6', 'rgba(255,226,170,.8)', 14, 170)), .42]];
   } else {
     sky = sheet(W, H, g => { g.fillStyle = lin(g, 0, H, '#2FA9B8', '#12708F', '#0B3D66', '#071C3B'); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'screen'; for (let i = 0; i < 6; i++) { const X = 30 + i * 75, a = g.createLinearGradient(0, 0, 0, 620); a.addColorStop(0, 'rgba(190,255,245,.26)'); a.addColorStop(1, 'rgba(190,255,245,0)'); g.fillStyle = a; g.beginPath(); g.moveTo(X, -10); g.lineTo(X + 34, -10); g.lineTo(X - 60 + i * 12, 620); g.lineTo(X - 150 + i * 12, 620); g.fill(); } });
     const weed = (g, f, col, n, h) => { g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < n; i++) { const X = 15 + (i + rnd() * .6) * (LW - 30) / n, k = h * (.5 + rnd() * .7), b = f(X) + 8; g.lineWidth = 5 + rnd() * 5; g.beginPath(); g.moveTo(X, b); g.bezierCurveTo(X - 16, b - k * .35, X + 18, b - k * .65, X - 4, b - k); g.stroke(); } };
@@ -85,40 +87,43 @@ function flyerView(el, app) {
     x.restore();
   }
   // ---- play
-  let mode = 'demo', y, v, gates, score, best = save.best[kind] || 0, paused = false, dist = 0, bits = [], t = 0, dead = 0, flap = 0, shake = 0, orbs = [], got = 0, bubble = false, safe = 0, made = 0, near = 0, blown = 0, gust = 0, winds = [], pop = null, mark = 0, ease = 1; // orbs: things to catch. Five make a bubble that saves you once.
-  const q = s => el.querySelector(s);
-  const gap = () => Math.max(178, 232 - score * 1.6);
+  let mode = 'demo', y, v, gates, score, best = RACE ? raceMine(save, RACE).best : save.best[kind] || 0, paused = false, dist = 0, bits = [], t = 0, dead = 0, flap = 0, shake = 0, orbs = [], got = 0, bubble = false, safe = 0, made = 0, near = 0, blown = 0, gust = 0, winds = [], pop = null, mark = 0, ease = 1; // orbs: things to catch. Five make a bubble that saves you once.
+  let rand = Math.random, ticks = 0, path = [], late = 0, touch = 0, ghosts = []; // rand: what the course is made with. path: your height, eight steps apart
+  const EACH = 8, q = s => el.querySelector(s), picks = on => { q('#gr').hidden = !on; q('#gp').hidden = !on || !!RACE; };
+  const gap = () => Math.max(178, 232 - score * 1.6) - Math.max(0, Math.min(14, (score - 40) * .14)); // past forty it still gets a little tighter and faster
   // Each world has something of its own once you get going. Deep Down: currents that lift you or pull you down. Paper Plane: a tailwind that hurries you along. Lantern Night: gates that slowly open and close.
-  const goalText = () => { q('#go').innerHTML = 'Goal: ' + flyWords(save.goal, save.tally, kind) + app.quickLine('fly'); };
+  const goalText = () => { q('#go').innerHTML = RACE ? raceTable(save, RACE, rivals) : 'Goal: ' + flyWords(save.goal, save.tally, kind) + app.quickLine('fly'); };
   function goals() { const quick = app.did('fly', { gates: score, orbs: got, bubbles: blown, near }); if (quick) app.say(quick); const [k, n] = flyGoal(save.goal); if ({ gates: score, orbs: got, total: save.tally, bubbles: blown, near }[k] < n) return; save.goal++; save.tally = 0; app.save(); app.sfx('win'); app.buzz('tap'); pop = { s: 'Goal done', t: 1.4 }; }
   const medals = () => { q('#gd').innerHTML = FLY_MEDALS.map(([n, c, name]) => `<span class="${best >= n ? 'on' : ''}" style="--m:${c}" aria-label="${name}, ${n}${best >= n ? ', yours' : ''}"><i></i>${n}</span>`).join(''); };
-  function reset() { made = near = blown = gust = 0; winds = []; pop = null; mark = mode === 'play' && best > 4 ? best + 1 : 0; orbs = []; got = 0; bubble = false; safe = 0; q('#gx').textContent = 0; y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
-  function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(H - 225, last.y + (Math.random() - .5) * 380)) : 420; // Further on, some gates drift up and down.
+  function reset() { if (RACE && mode === 'play') { rand = Solitaire.random(RACE * 16 + 9); t = dead = ticks = late = 0; path = []; const m = raceMine(save, RACE); ghosts = [...rivals.map((r, i) => ({ ...r, c: i + 1 })), ...(m.best ? [{ name: '', path: m.path, c: 0 }] : [])]; }
+    made = near = blown = gust = 0; winds = []; pop = null; mark = mode === 'play' && best > 4 ? best + 1 : 0; orbs = []; got = 0; bubble = false; safe = 0; q('#gx').textContent = 0; y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
+  function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(H - 225, last.y + (rand() - .5) * 380)) : 420; // Further on, some gates drift up and down.
     const n = score + gates.length, drift = mode === 'play' && n > 14 && n % 3 === 0 ? Math.min(46, 16 + n * .6) : 0;
-    if (last && Math.random() < .62) orbs.push({ X: X - 118 + GW / 2 + (Math.random() - .5) * 40, y: Math.max(120, Math.min(H - 120, (last.y + m) / 2 + (Math.random() - .5) * 190)) });
+    if (last && rand() < .62) orbs.push({ X: X - 118 + GW / 2 + (rand() - .5) * 40, y: Math.max(120, Math.min(H - 120, (last.y + m) / 2 + (rand() - .5) * 190)) });
     made++;
     if (mode === 'play' && made > 7) {
-      if (kind === 'sub' && made % 3 === 0) winds.push({ X: X - 158, w: 146, dir: Math.random() < .5 ? -1 : 1 });
+      if (kind === 'sub' && made % 3 === 0) winds.push({ X: X - 158, w: 146, dir: rand() < .5 ? -1 : 1 });
       if (kind === 'plane' && made % 5 === 0) winds.push({ X: X - 160, w: 400, dir: 1 });
     }
-    const wave = kind === 'firefly' && mode === 'play' && made > 7 && made % 2 ? Math.min(26, g - 168) : 0;
+    const wave = kind === 'firefly' && mode === 'play' && made > 7 && made % 2 ? Math.max(0, Math.min(26, g - 156)) : 0;
     gates.push({ X, y: m, y0: m, drift, g, g0: g, wave, no: made, close: 99, done: false }); }
   function jump() {
     run(); if (paused) { paused = false; ease = .35; q('#gc').hidden = true; v = -395; return; }
-    if (mode === 'demo' || (mode === 'over' && t - dead > .45)) { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = true; }
+    if (mode === 'over') { const busy = t - touch < .35; touch = t; if (t - dead < .9 || busy) return; } // a last frantic tap doesn't start the next flight
+    if (mode !== 'play') { mode = 'play'; reset(); q('#gc').hidden = true; picks(false); }
     if (mode === 'play') { v = -395; flap = .16; app.sfx('flap'); for (let i = 0; i < 4; i++) bits.push({ x: 96, y: y + 8, vx: -60 - Math.random() * 60, vy: 20 + Math.random() * 60, l: .5 }); }
   }
   // Counts the flight and keeps a new best, also when you leave in the middle of one.
-  function count() { const top = score > best; if (top) best = save.best[kind] = score; save.flights++; save.passed += score; save.extra += got; app.save(); return top; }
+  function count() { const top = score > best; if (RACE) raceKeep(save, RACE, score, path); if (top) { best = score; if (!RACE) save.best[kind] = score; } save.flights++; save.passed += score; save.extra += got; app.save(); return top; }
   function crash() { // a bubble takes the hit for you
     if (safe > 0) return; if (!bubble) return over();
     bubble = false; safe = 1.3; shake = .15; app.sfx('point'); app.buzz('tap'); for (let i = 0; i < 14; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 260, vy: (Math.random() - .5) * 260, l: .6 });
   }
-  function over() { mode = 'over'; dead = t; shake = .3; const had = FLY_MEDALS.filter(m => best >= m[0]).length, top = count(), won = FLY_MEDALS[FLY_MEDALS.filter(m => best >= m[0]).length - 1]; medals(); goalText(); app.sfx('hit'); app.buzz('hit'); for (let i = 0; i < 18; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 340, vy: (Math.random() - .7) * 340, l: .9 }); q('#gn').textContent = top ? (FLY_MEDALS.filter(m => best >= m[0]).length > had ? `${won[2]} medal` : 'New best') : FLY_WORLDS[kind]; q('#gm').textContent = top ? `${score}. Tap to go again` : `${score} this time, ${best} best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 450); }
+  function over() { mode = 'over'; dead = touch = t; shake = .3; const had = FLY_MEDALS.filter(m => best >= m[0]).length, top = count(), won = FLY_MEDALS[FLY_MEDALS.filter(m => best >= m[0]).length - 1]; medals(); goalText(); app.sfx('hit'); app.buzz('hit'); for (let i = 0; i < 18; i++) bits.push({ x: 110, y, vx: (Math.random() - .5) * 340, vy: (Math.random() - .7) * 340, l: .9 }); q('#gn').textContent = RACE ? (top ? 'Your best today' : 'Race of the day') : top ? (FLY_MEDALS.filter(m => best >= m[0]).length > had ? `${won[2]} medal` : 'New best') : FLY_WORLDS[kind]; q('#gm').textContent = top ? `${score}. Tap to go again` : `${score} this time, ${best} best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') picks(true); }, 450); }
   const BIT = { firefly: '#FFE98A', plane: '#FFFFFF', sub: '#BDF6F2' }[kind];
   function step(dt) {
-    t += dt; flap -= dt; shake -= dt;
-    const run = mode !== 'over', wind = winds.find(w => w.X < 110 && w.X + w.w > 110); gust += ((kind === 'plane' && wind ? .3 : 0) - gust) * Math.min(1, dt * 3); const sp = run ? (148 + Math.min(60, score * 1.500)) * (1 + gust) : 0;
+    t += dt; flap -= dt; shake -= dt; if (RACE && mode === 'play') { if (ticks % EACH === 0 && path.length < 4000) path.push(Math.round(y)); ticks++; }
+    const run = mode !== 'over', wind = winds.find(w => w.X < 110 && w.X + w.w > 110); gust += ((kind === 'plane' && wind ? .3 : 0) - gust) * Math.min(1, dt * 3); const sp = run ? (148 + Math.min(60, score * 1.500) + Math.max(0, Math.min(34, (score - 40) * .3))) * (1 + gust) : 0;
     dist += sp * dt;
     if (mode === 'demo') { const n = gates.find(g => g.X + GW > 88); if (y > n.y + 24 && v > -60) { v = -395; flap = .16; } }
     v = Math.min(620, v + (1350 + (kind === 'sub' && wind && run ? wind.dir * 380 : 0)) * dt); y += v * dt;
@@ -139,7 +144,7 @@ function flyerView(el, app) {
   function draw() {
     x.setTransform(Q, 0, 0, Q, 0, 0); x.drawImage(sky, 0, 0, W, H);
     if (shake > 0) x.translate(Math.sin(t * 90) * 5 * shake, Math.cos(t * 70) * 5 * shake);
-    for (const [s, k] of strips) { const o = -(dist * k % LW); x.drawImage(s, o, 0, LW, H); if (o + LW < W) x.drawImage(s, o + LW, 0, LW, H); }
+    for (const [s, k] of strips) { const o = -(dist * k % LW); x.drawImage(s, o, s.top, LW, s.h); if (o + LW < W) x.drawImage(s, o + LW, s.top, LW, s.h); }
     if (kind === 'sub') for (const w of winds) if (w.X < W + 20) { // bubbles that rise, or silt that sinks
       const c = w.dir < 0 ? '190,255,245,' : '4,14,40,', a = x.createLinearGradient(w.X, 0, w.X + w.w, 0); [[0, 0], [.25, 1], [.75, 1], [1, 0]].forEach(([p, k]) => a.addColorStop(p, `rgba(${c}${k * (w.dir < 0 ? .13 : .3)})`)); x.fillStyle = a; x.fillRect(w.X, 0, w.w, H);
       for (let i = 0; i < 26; i++) { const f = (i * .618) % 1, s = 90 + (i * 37 % 60), yy = (((w.dir * t * s + i * .414 * (H + 40)) % (H + 40)) + H + 40) % (H + 40) - 20, X = w.X + 14 + f * (w.w - 28) + Math.sin(t * 2 + i) * 4; if (w.dir < 0) { x.strokeStyle = 'rgba(214,255,250,.6)'; x.lineWidth = 1.4; x.beginPath(); x.arc(X, yy, 3 + i % 4, 0, TAU); x.stroke(); } else { x.fillStyle = 'rgba(255,214,150,.42)'; x.fillRect(X, yy - 13, 2, 22); } } }
@@ -147,6 +152,10 @@ function flyerView(el, app) {
     for (const g of gates) { if (g.X > W + 20) continue; if (g.no === mark && mode !== 'demo') { x.strokeStyle = '#FFE27A'; x.lineWidth = 3; x.lineCap = 'butt'; x.setLineDash([7, 7]); x.beginPath(); x.moveTo(g.X + GW / 2, g.y - g.g / 2); x.lineTo(g.X + GW / 2, g.y + g.g / 2); x.stroke(); x.setLineDash([]); } if (kind === 'firefly') { x.drawImage(halo, g.X - 45, g.y - g.g / 2 - 100, 156, 130); x.drawImage(halo, g.X - 45, g.y + g.g / 2 - 30, 156, 130); } x.drawImage(G[0], g.X - 14, g.y - g.g / 2 - TH, GW + 28, TH); x.drawImage(G[1], g.X - 14, g.y + g.g / 2, GW + 28, TH); }
     for (const o of orbs) if (o.X < W + 30) { const k = 1 + Math.sin(t * 4 + o.y) * .07; x.drawImage(orb, o.X - 24 * k, o.y - 24 * k, 48 * k, 48 * k); }
     for (const b of bits) { x.globalAlpha = Math.min(1, b.l * 2); x.fillStyle = BIT; x.beginPath(); x.arc(b.x, b.y, 2.600, 0, TAU); x.fill(); } x.globalAlpha = 1;
+    if (RACE && mode !== 'demo') for (const g of ghosts) { // the best tries of today, flying beside you
+      const at = ticks / EACH, i = at | 0, over = at - (g.path.length - 1); if (over > 22 || !g.path.length) continue; const a = g.path[Math.min(i, g.path.length - 1)], b = g.path[Math.min(i + 1, g.path.length - 1)], yy = a + (b - a) * (at - i) + (over > 0 ? over * over * .9 : 0);
+      x.globalAlpha = .38 * (over > 0 ? 1 - over / 22 : 1); hero(t, yy, over > 0 ? 1.1 : Math.max(-.45, Math.min(1.1, (b - a) / 40)), 0); x.fillStyle = RACE_TINT[g.c % 6]; x.globalAlpha *= 2.2; x.font = '500 13px Jost'; x.textAlign = 'right'; x.fillText(g.name || 'Your best', 74, yy + 5); x.textAlign = 'left'; x.globalAlpha = 1;
+    }
     if (safe > 0) x.globalAlpha = .45 + .35 * Math.sin(t * 26);
     hero(t, y, Math.max(-.45, Math.min(1.100, v / 620)), flap); x.globalAlpha = 1;
     if (pop) { x.save(); x.globalAlpha = Math.min(1, pop.t * 2.5); x.fillStyle = '#fff'; x.shadowColor = 'rgba(4,9,26,.9)'; x.shadowBlur = 10; x.font = '500 21px Jost'; x.fillText(pop.s, 74, Math.max(150, y - 48)); x.restore(); }
@@ -155,13 +164,13 @@ function flyerView(el, app) {
   reset(); for (let i = 0; i < 90; i++) step(1 / 60);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   let raf, last = 0;
-  const loop = now => { raf = 0; const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo')) return; raf = requestAnimationFrame(loop); ease = Math.min(1, ease + dt * .75); step(dt * ease); draw(); }; // rests while nothing moves, and after a pause starts slowly, so you can find your place
+  const loop = now => { raf = 0; const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo')) return; raf = requestAnimationFrame(loop); ease = Math.min(1, ease + dt * .75); if (!RACE) step(dt * ease); else for (late += dt * ease; late >= RACE_STEP; late -= RACE_STEP) step(RACE_STEP); draw(); }; // rests while nothing moves, and after a pause starts slowly, so you can find your place
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
-  q('#gm').textContent = best ? `Tap to fly. Best ${best}` : 'Tap to fly';
+  q('#gm').textContent = RACE ? `${FLY_WORLDS[kind]}. Tap to fly` : best ? `Tap to fly. Best ${best}` : 'Tap to fly';
   medals(); goalText(); draw(); run();
   el.onpointerdown = e => { if (!e.target.closest('button')) { e.preventDefault(); jump(); } };
-  el.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w && w !== kind) { save.world = w; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]') && !pause()) app.home(); }; // the arrow stops a flight first, like Android's back
-  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; if (score > best) { save.best[kind] = score; app.save(); } goalText(); q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
+  el.onclick = e => { const r = e.target.closest('[data-race]'); if (r) return app.race(r.dataset.race); const w = e.target.closest('[data-w]')?.dataset.w; if (w && w !== kind) { save.world = w; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]') && !pause()) app.home(); }; // the arrow stops a flight first, like Android's back
+  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; if (score > best && !RACE) { save.best[kind] = score; app.save(); } goalText(); q('#gn').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { if (e.code === 'Space' && !e.target.closest('button,textarea')) { e.preventDefault(); jump(); } }; addEventListener('keydown', key);
-  return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble, near, winds, gust, mark }), stop() { if (mode === 'play') count(); mode = 'left'; cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); } };
+  return { pause, state: () => ({ mode, paused, y, score, gates, orbs, got, bubble, near, winds, gust, mark, race: RACE, path, ghosts: ghosts.length }), stop() { if (mode === 'play') count(); mode = 'left'; cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onclick = null; }, advance(n, unseen) { for (let i = 0; i < n; i++) if (RACE) { step(RACE_STEP); step(RACE_STEP); } else step(1 / 60); if (!unseen) draw(); } };
 }

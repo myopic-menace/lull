@@ -1,5 +1,5 @@
 // Sudoku on dark glass. The game, its notes and thirty steps of undo are saved.
-const SUDOKU_LEVELS = [['easy', 'Easy', 'Plenty of numbers to start'], ['medium', 'Medium', 'A steady puzzle'], ['hard', 'Hard', 'Few numbers, no guessing'], ['expert', 'Expert', 'Needs clever steps, never a guess']];
+const SUDOKU_LEVELS = [['easy', 'Easy', 'Plenty of numbers to start'], ['medium', 'Medium', 'A steady puzzle'], ['hard', 'Hard', 'Fewer numbers, and one step deeper'], ['expert', 'Expert', 'Needs clever steps, never a guess']];
 const SUDOKU_KINDS = [['classic', 'Classic', 'Every row, column and box holds 1 to 9 once.'], ['diagonal', 'Diagonal', 'The two long diagonals hold 1 to 9 once as well.'], ['sums', 'Sums', 'The squares in a dashed cage add up to its small number, and no number comes twice in a cage.']];
 const SUMS_PRINT = { easy: 'Small cages and a good start', medium: 'A few numbers to start', hard: 'Next to nothing to start', expert: 'Only the cages, never a guess' };
 const sudokuKey = (level, kind = 'classic') => kind === 'classic' ? level : kind + '-' + level; // where its wins are kept
@@ -38,7 +38,7 @@ function sudokuWhy(x) {
 }
 function sudokuView(el, app) {
   const S = app.data.sudoku, box = app.slot(S), NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-  function fresh(level, kind = 'classic') { const p = Sudoku.make(level, app.daily ? dailyRandom(app.daily, 'sudoku') : Math.random, kind); if (!app.daily) { S.level = level; S.kind = kind; } box.cur = { level, ...(kind === 'classic' ? {} : { kind }), ...(p.cages ? { cages: p.cages } : {}), puzzle: p.puzzle, answer: p.answer, g: p.puzzle.slice(), notes: {}, past: [], sel: p.puzzle.indexOf(0), t: 0, helped: false, done: false }; app.save(); }
+  function fresh(level, kind = 'classic') { const p = Sudoku.make(level, app.daily ? dailyRandom(app.daily, 'sudoku') : Math.random, kind, !app.daily); if (!app.daily) { S.level = level; S.kind = kind; } box.cur = { level, ...(kind === 'classic' ? {} : { kind }), ...(p.cages ? { cages: p.cages } : {}), puzzle: p.puzzle, answer: p.answer, g: p.puzzle.slice(), notes: {}, past: [], sel: p.puzzle.indexOf(0), t: 0, helped: false, done: false }; app.save(); }
   if (!box.cur) app.daily ? fresh(dailyLevel(app.daily)) : fresh(S.level, S.kind);
   const G = box.cur, R = Sudoku.of(G), KIND = SUDOKU_KINDS.find(k => k[0] === (G.kind || 'classic')), first = new Set((G.cages || []).map(k => k.c[0])), top = barTop(app) + 58, room = footTop(app) - top - 386, tall = Math.min(78, (room - 52) / 3), grid = tall >= 46;
   let pen = false, lock = 0, why = null; // lock: a number held down on the keys, so that every square you tap gets it

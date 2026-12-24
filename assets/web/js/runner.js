@@ -7,9 +7,9 @@ const goalWords = i => runSay(...runGoal(i));
 const runSay = (k, n) => ({ gems: `Pick up ${n} gems in one run`, metres: `Run ${n.toLocaleString()} meters`, jumps: `Jump ${n} times in one run`, slides: `Slide ${n} times in one run`, gaps: `Clear ${n} gaps in one run`, powers: `Pick up ${n} magnets or shields in one run`, roofs: `Run along ${n} raised roofs in one run` })[k];
 let runGL; // one WebGL context, kept between visits
 function runnerView(el, app) {
-  const save = app.data.run, H = app.h, NAME = 'Rooftop Dash';
+  const save = app.data.run, H = app.h, RACE = app.racing, rivals = RACE ? app.rivals('run') : [], NAME = RACE ? 'Race of the day' : 'Rooftop Dash'; // RACE: the day of the race, or 0
   el.innerHTML = `<div class="gtop"><button data-a="home" aria-label="All games"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="gs">0 m</b><span class="coin" id="gn">0</span></div><div class="pow" id="pw"></div>
-    <div class="gcard glass low" id="gc"><p class="h2" id="gt">${NAME}</p><p id="gm"></p><p class="goal" id="go"></p><div class="pick" id="gp">${Object.keys(RUNNERS).map(k => `<button data-h="${k}" aria-label="${RUNNERS[k]}" aria-pressed="${k === save.hero}">${scene('run', { hero: k })}</button>`).join('')}</div></div>`;
+    <div class="gcard glass low" id="gc"><p class="h2" id="gt">${NAME}</p><p id="gm"></p><p class="goal" id="go"></p><div class="race" id="gr"><button class="pill plain" data-race="${RACE ? '' : 1}">${RACE ? 'Run freely' : 'Race of the day'}</button></div><div class="pick" id="gp">${Object.keys(RUNNERS).map(k => `<button data-h="${k}" aria-label="${RUNNERS[k]}" aria-pressed="${k === save.hero}">${scene('run', { hero: k })}</button>`).join('')}</div></div>`;
   const q = s => el.querySelector(s), T = THREE;
   try { runGL = runGL || new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
   catch (e) { q('#gm').textContent = 'This phone can’t draw 3D right now. Close Lull and open it again.'; el.onclick = e => { if (e.target.closest('[data-a=home]')) app.home(); }; return { stop() {} }; }
@@ -91,42 +91,52 @@ function runnerView(el, app) {
   const dome = new T.Mesh(new T.IcosahedronGeometry(1.15, 1), new T.MeshBasicMaterial({ color: 0x9FF5EA, transparent: true, opacity: .2, depthWrite: false })); dome.position.y = 1; dome.visible = false; me.add(dome);
   // Where your best run ended: a band of gold across the roofs.
   const line = new T.Group(); put(line, B(5.700, .05, .34), M(0xFFE27A, .9), 0, .05, 0); for (const s of [-1, 1]) { put(line, B(.1, 2.600, .1), M(0xFFE27A, .9), s * 2.950, 1.300, 0); put(line, B(.7, .42, .05), M(0xFFE27A, .9), s * 2.600, 2.350, 0); } join(line).visible = false; world.add(line);
-  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, climb = 0, purr = 0, floor = 0, came = 0, shown = '', mark = null, fallen = false, lift = 1, ease = 1, early = 0, R; // early: a jump asked for just before landing
-  function reset() { things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = early = 0; ease = 1; fallen = false; guarded = false; gift = 160; rush = 600; climb = 380 + Math.random() * 160; purr = 70 + Math.random() * 90; floor = came = 0; R = { jumps: 0, slides: 0, gaps: 0, powers: 0, roofs: 0 }; mark = null; line.visible = line.done = false; q('#gs').classList.remove('best'); if (mode === 'play' && best > 60) mark = best; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
+  let mode = 'demo', lane = 0, px = 0, y = 0, vy = 0, slide = 0, sp = 13, dist = 0, coins = 0, next = 0, t = 0, dead = 0, best = RACE ? raceMine(save, RACE).best : save.best || 0, paused = false, hit = 0, pull = 0, guarded = false, safe = 0, gift = 0, rush = 0, climb = 0, purr = 0, floor = 0, came = 0, shown = '', mark = null, fallen = false, lift = 1, ease = 1, early = 0, R; // early: a jump asked for just before landing
+  // The best tries of today run a step ahead of you, see-through. path: where you were, every twelve steps, as lane place and height.
+  const EACH = 12, LEAD = 1.5; let rand = Math.random, ticks = 0, path = [], late = 0, touch = 0, ghosts = []; const mist = [];
+  function haunt() {
+    ghosts.forEach(g => world.remove(g.o)); const m = raceMine(save, RACE), l = [...rivals.map((r, i) => ({ path: r.path, c: i + 1 })), ...(m.best ? [{ path: m.path, c: 0 }] : [])].slice(0, 4);
+    ghosts = l.map(g => { const mat = mist[g.c] = mist[g.c] || bend(new T.MeshBasicMaterial({ color: lin(RACE_TINT[g.c % 6]), transparent: true, opacity: .3, depthWrite: false })), o = body.clone(); o.traverse(x => { if (x.isMesh) x.material = mat; }); world.add(o); return { ...g, o }; });
+  }
+  function drift() { // moves the ghosts
+    for (const g of ghosts) { const at = (ticks + LEAD / sp / RACE_STEP) / EACH, i = (at | 0) * 2, on = mode === 'play' && i + 3 < g.path.length; g.o.visible = on; if (!on) continue; const f = at % 1, X = (g.path[i] + (g.path[i + 2] - g.path[i]) * f) / 20, Y = (g.path[i + 1] + (g.path[i + 3] - g.path[i + 1]) * f) / 20; g.o.position.set(X, Y + Math.abs(Math.cos(dist * 1.5)) * .08, -LEAD); g.o.rotation.z = (g.path[i] - g.path[i + 2]) * .02; }
+  }
+  function reset() { if (RACE && mode === 'play') { rand = Solitaire.random(RACE * 16 + 10); ticks = late = 0; path = []; chunks.forEach((c, i) => { c.position.z = 6 - i * LEN; }); haunt(); }
+    things.forEach(drop); things = []; lane = 0; px = 0; y = vy = slide = 0; sp = 13; dist = 0; coins = 0; pull = safe = early = 0; ease = 1; fallen = false; guarded = false; gift = 160; rush = 600; climb = 380 + rand() * 160; purr = 70 + rand() * 90; floor = came = 0; R = { jumps: 0, slides: 0, gaps: 0, powers: 0, roofs: 0 }; mark = null; line.visible = line.done = false; q('#gs').classList.remove('best'); if (mode === 'play' && best > 60) mark = best; chunks.forEach(c => hole(c, false)); next = -26; while (next > -90) row(); }
   const hole = (c, on) => { c.full.visible = !on; c.split.visible = on; c.done = false; };
   // A roof that comes round again far ahead can be a broken one, when nothing stands on it yet.
   function recycle(c) {
     c.position.z -= N * LEN; const z = c.position.z, i = chunks.indexOf(c), before = chunks[(i + N - 1) % N];
-    const on = dist > 250 && !before.split.visible && Math.random() < .3 && !things.some(a => a.o.position.z - (a.k === 'roof' ? FAR : 0) < z + 7 + sp * .4 && a.o.position.z + (a.k === 'roof' ? RAMP : 0) > z - 7 - sp * .4); hole(c, on);
-    if (on) { const l = ((Math.random() * 3) | 0) - 1; for (let i = -2; i <= 2; i++) spawn('coin', l, z + i * 1.5, 1.35 - i * i * .22); }
+    const on = dist > 250 && !before.split.visible && rand() < .3 && !things.some(a => a.o.position.z - (a.k === 'roof' ? FAR : 0) < z + 7 + sp * .4 && a.o.position.z + (a.k === 'roof' ? RAMP : 0) > z - 7 - sp * .4); hole(c, on);
+    if (on) { const l = ((rand() * 3) | 0) - 1; for (let i = -2; i <= 2; i++) spawn('coin', l, z + i * 1.5, 1.35 - i * i * .22); }
   }
   function row() { // always leaves one lane open or jumpable
     const gapAt = chunks.find(c => c.split.visible && Math.abs(c.position.z - next) < 6 + sp * .55); if (gapAt) { next = gapAt.position.z - 6 - sp * .55 - .1; return; } // room to land
-    if (dist - next > purr) { purr = dist - next + 260 + Math.random() * 300; spawn('cat', (Math.random() < .5 ? -1 : 1) * 3.050 / LANE, next, .58); }
+    if (dist - next > purr) { purr = dist - next + 260 + rand() * 300; spawn('cat', (rand() < .5 ? -1 : 1) * 3.050 / LANE, next, .58); }
     if (dist - next > rush) { // a clear stretch full of gems, now and then
-      rush = dist - next + 650 + Math.random() * 300; const n = 14, turn = Math.random() * 6; for (let i = 0; i < n; i++) { const l = Math.round(Math.sin(turn + i * .55) * 1.2); for (const k of i % 4 === 2 ? [-1, 0, 1] : [Math.max(-1, Math.min(1, l))]) spawn('coin', k, next - i * 1.7); }
+      rush = dist - next + 650 + rand() * 300; const n = 14, turn = rand() * 6; for (let i = 0; i < n; i++) { const l = Math.round(Math.sin(turn + i * .55) * 1.2); for (const k of i % 4 === 2 ? [-1, 0, 1] : [Math.max(-1, Math.min(1, l))]) spawn('coin', k, next - i * 1.7); }
       next -= n * 1.7 + 6 + sp * .4; return;
     }
     if (dist - next > climb) { // a raised roof, with gems on top. The lanes beside it can always be jumped or slid through
       const far = 6 + sp * .4; if (!chunks.some(c => c.split.visible && c.position.z < next + far && c.position.z > next - FAR - RAMP - far)) {
-        climb = dist - next + 260 + Math.random() * 260; const l = ((Math.random() * 3) | 0) - 1, z = next - RAMP, others = [-1, 0, 1].filter(x => x !== l); spawn('roof', l, z);
-        for (let i = 0; i < 9; i++) spawn('coin', l, z - 1.500 - i * 1.500, TALL); if (Math.random() < .3) spawn(Math.random() < .5 ? 'magnet' : 'shield', others[0], z - FAR / 2 - 4);
-        for (let d = 1; d < FAR; d += 5 + sp * .3) for (const x of others) if (Math.random() < .5) spawn(Math.random() < .6 ? 'low' : 'high', x, z - d); next = z - FAR - 5 - sp * .55; return;
+        climb = dist - next + 260 + rand() * 260; const l = ((rand() * 3) | 0) - 1, z = next - RAMP, others = [-1, 0, 1].filter(x => x !== l); spawn('roof', l, z);
+        for (let i = 0; i < 9; i++) spawn('coin', l, z - 1.500 - i * 1.500, TALL); if (rand() < .3) spawn(rand() < .5 ? 'magnet' : 'shield', others[0], z - FAR / 2 - 4);
+        for (let d = 1; d < FAR; d += 5 + sp * .3) for (const x of others) if (rand() < .5) spawn(rand() < .6 ? 'low' : 'high', x, z - d); next = z - FAR - 5 - sp * .55; return;
       }
     }
-    const at = dist - next, free = ((Math.random() * 3) | 0) - 1, hard = Math.min(.75, .35 + dist / 3000);
+    const at = dist - next, free = ((rand() * 3) | 0) - 1, hard = Math.min(.75, .35 + dist / 3000);
     for (let l = -1; l <= 1; l++) {
-      if (l === free && at > gift) { gift = at + 220 + Math.random() * 160; spawn(Math.random() < .5 ? 'magnet' : 'shield', l, next); }
-      else if (l === free) { if (Math.random() < .45) { const k = Math.random() < .6 ? 'low' : 'high'; spawn(k, l, next); if (k === 'low') for (let i = -1; i <= 1; i++) spawn('coin', l, next + i * 1.400, i ? .75 : 1.150); } else for (let i = 0; i < 5; i++) spawn('coin', l, next - 3 + i * 1.500); }
-      else if (Math.random() < hard) spawn(['wall', 'wall', 'low', 'high'][(Math.random() * 4) | 0], l, next);
+      if (l === free && at > gift) { gift = at + 220 + rand() * 160; spawn(rand() < .5 ? 'magnet' : 'shield', l, next); }
+      else if (l === free) { if (rand() < .45) { const k = rand() < .6 ? 'low' : 'high'; spawn(k, l, next); if (k === 'low') for (let i = -1; i <= 1; i++) spawn('coin', l, next + i * 1.400, i ? .75 : 1.150); } else for (let i = 0; i < 5; i++) spawn('coin', l, next - 3 + i * 1.500); }
+      else if (rand() < hard) spawn(['wall', 'wall', 'low', 'high'][(rand() * 4) | 0], l, next);
     }
-    next -= 4 + sp * .75 + Math.random() * 5; // further apart as you speed up, so there is always time
+    next -= 4 + sp * .75 + rand() * 5; // further apart as you speed up, so there is always time
   }
   const act = { left() { lane = Math.max(-1, lane - 1); app.sfx('lane'); }, right() { lane = Math.min(1, lane + 1); app.sfx('lane'); }, up() { if (y < floor + .05) { vy = 8.600; slide = early = 0; R.jumps++; app.sfx('jump'); } else early = .13; }, down() { early = 0; if (slide <= 0) R.slides++; slide = .62; app.sfx('slide'); if (y > floor) vy = -13; } };
-  function start() { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = true; }
-  function input(a) { run(); if (paused) { paused = false; ease = .35; q('#gc').hidden = true; } if (mode === 'over') { if (t - dead > .5) start(); return; } if (mode === 'demo') start(); act[a](); }
+  function start() { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = q('#gr').hidden = true; }
+  function input(a) { run(); if (paused) { paused = false; ease = .35; q('#gc').hidden = true; } if (mode === 'over') { const busy = t - touch < .35 && t - dead < 2.4; touch = t; if (t - dead > .9 && !busy) start(); return; } if (mode === 'demo') start(); act[a](); }
   // Counts the run and keeps a new best, also when you leave in the middle of one.
-  function count() { const m = Math.floor(dist), top = m > best; if (top) best = save.best = m; save.runs++; save.metres += m; save.gems += coins; app.save(); return top; }
+  function count() { const m = Math.floor(dist), top = m > best; if (RACE) raceKeep(save, RACE, m, path); if (top) { best = m; if (!RACE) save.best = m; } save.runs++; save.metres += m; save.gems += coins; app.save(); return top; }
     // How high the ground is under a place in the lanes, from the raised roofs.
   const under = X => { let h = 0; for (const a of things) if (a.k === 'roof' && Math.abs(a.lane * LANE - X) < .95) { const z = a.o.position.z; if (z >= 0 && z < FAR) h = TALL; else if (z < 0 && z > -RAMP) h = Math.max(h, TALL * (1 + z / RAMP)); } return h; };
   function crash(fell) { // a shield takes the hit for you
@@ -138,8 +148,8 @@ function runnerView(el, app) {
     const [k, n] = runGoal(save.goal), have = { gems: coins, metres: dist, ...R }[k]; if (have < n) return;
     save.goal++; app.save(); app.sfx('win'); app.buzz('tap'); app.say('Goal done. Next: ' + goalWords(save.goal));
   }
-  function over() { mode = 'over'; goal(); dead = t; hit = .35; const m = Math.floor(dist), top = count(); app.sfx('hit'); app.buzz('hit'); q('#gs').textContent = m.toLocaleString() + ' m'; q('#gn').textContent = coins; q('#gt').textContent = top ? 'New best' : NAME; q('#gm').textContent = top ? `${m.toLocaleString()} m. Tap to go again` : `${m.toLocaleString()} m this time, ${best.toLocaleString()} m best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 500); }
-  const goal = () => { q('#go').innerHTML = 'Goal: ' + goalWords(save.goal) + app.quickLine('run'); };
+  function over() { mode = 'over'; dead = touch = t; hit = .35; const m = Math.floor(dist), top = count(); goal(); app.sfx('hit'); app.buzz('hit'); q('#gs').textContent = m.toLocaleString() + ' m'; q('#gn').textContent = coins; q('#gt').textContent = top ? RACE ? 'Your best today' : 'New best' : NAME; q('#gm').textContent = top ? `${m.toLocaleString()} m. Tap to go again` : `${m.toLocaleString()} m this time, ${best.toLocaleString()} m best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = q('#gr').hidden = false; }, 500); }
+  const goal = () => { q('#go').innerHTML = RACE ? raceTable(save, RACE, rivals, ' m') : 'Goal: ' + goalWords(save.goal) + app.quickLine('run'); };
   function brain() { // plays by itself until you do
     if (chunks.some(c => c.split.visible && c.position.z < -HOLE / 2 && c.position.z > -HOLE / 2 - 2 - sp * .08)) return act.up();
     const beside = things.find(a => a.k === 'roof' && a.o.position.z < 2 && a.o.position.z > -9); if (beside && lane !== beside.lane && Math.abs(lane - beside.lane) === 1 && beside.o.position.z < -RAMP - 1) { lane = beside.lane; return; } // up it goes
@@ -151,6 +161,7 @@ function runnerView(el, app) {
     else if (z > -3.600) act[c.k === 'low' ? 'up' : 'down']();
   }
   function step(dt) {
+    if (RACE) { if (mode === 'play') { if (ticks % EACH === 0 && path.length < 6000) path.push(Math.round(px * 20), Math.round(y * 20)); ticks++; } drift(); }
     t += dt; hit -= dt; safe -= dt; pull -= mode === 'over' ? 0 : dt;
     if (mode !== 'over') {
       sp = Math.min(27, sp + dt * .16); const dz = sp * dt; dist += dz; next += dz;
@@ -186,16 +197,16 @@ function runnerView(el, app) {
   const draw = () => gl.render(world, cam);
   reset(); for (let i = 0; i < 40; i++) step(1 / 60);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let raf, last = 0;
-  const loop = now => { raf = 0; app.guard(0, mode === 'play' && !paused ? innerHeight : 0); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || (mode === 'over' && t - dead > 2.500)) return; raf = requestAnimationFrame(loop); if (window.TEST_STILL) return; ease = Math.min(1, ease + dt * .75); step(dt * ease); draw(); }; // after a pause it starts slowly. A run that is over holds still, and rests the phone
+  const loop = now => { raf = 0; app.guard(0, mode === 'play' && !paused ? innerHeight : 0); const dt = Math.min(.033, (now - (last || now)) / 1000); last = now; if (paused || (still && mode === 'demo') || (mode === 'over' && t - dead > 2.500)) return; raf = requestAnimationFrame(loop); if (window.TEST_STILL) return; ease = Math.min(1, ease + dt * .75); if (!RACE) step(dt * ease); else for (late += dt * ease; late >= RACE_STEP; late -= RACE_STEP) step(RACE_STEP); draw(); }; // after a pause it starts slowly. A run that is over holds still, and rests the phone
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
-  q('#gm').textContent = 'Swipe to play. Left, right, up to jump, down to slide' + (best ? `. Best ${best.toLocaleString()} m` : '');
+  q('#gm').textContent = 'Swipe to play. Left, right, up to jump, down to slide' + (best && !RACE ? `. Best ${best.toLocaleString()} m` : '');
   goal(); draw(); run();
   let d = null;
   el.onpointerdown = e => { if (e.target.closest('button')) return; d = [e.clientX, e.clientY]; if (mode === 'over') input('up'); else if (paused) { d = null; paused = false; ease = .35; q('#gc').hidden = true; run(); } };
   el.onpointermove = e => { if (!d) return; const a = e.clientX - d[0], b = e.clientY - d[1]; if (Math.hypot(a, b) < 16) return; d = null; input(Math.abs(a) > Math.abs(b) ? (a < 0 ? 'left' : 'right') : b < 0 ? 'up' : 'down'); };
   el.onpointerup = el.onpointercancel = () => { d = null; };
-  el.onclick = e => { const h = e.target.closest('[data-h]')?.dataset.h; if (h && h !== save.hero) { save.hero = h; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]') && !pause()) app.home(); }; // the arrow stops a run first, like Android's back
-  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; if (Math.floor(dist) > best) { save.best = Math.floor(dist); app.save(); } goal(); q('#gt').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
+  el.onclick = e => { const r = e.target.closest('[data-race]'); if (r) return app.race(r.dataset.race); const h = e.target.closest('[data-h]')?.dataset.h; if (h && h !== save.hero) { save.hero = h; app.save(); app.sfx('tap'); app.redraw(); } if (e.target.closest('[data-a=home]') && !pause()) app.home(); }; // the arrow stops a run first, like Android's back
+  const pause = () => { if (mode !== 'play' || paused) return false; paused = true; if (!RACE && Math.floor(dist) > best) { save.best = Math.floor(dist); app.save(); } goal(); q('#gt').textContent = 'Paused'; q('#gm').textContent = 'Tap to go on'; q('#gc').hidden = false; return true; };
   const key = e => { const a = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code]; if (a && !e.target.closest('textarea')) { e.preventDefault(); input(a); } }; addEventListener('keydown', key);
-  return { pause, think: brain, state: () => ({ mode, paused, lane, dist, y, things, coins, pull, guarded, floor, gaps: chunks.filter(c => c.split.visible).map(c => c.position.z), R }), advance(n, unseen) { for (let i = 0; i < n; i++) step(1 / 60); if (!unseen) draw(); }, stop() { if (mode === 'play') count(); mode = 'left'; dome.geometry.dispose(); dome.material.dispose(); cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; Object.values(geo).forEach(g => g.dispose()); Object.values(mats).forEach(m => m.dispose()); joined.dispose(); world.background.dispose(); } };
+  return { pause, think: brain, state: () => ({ mode, paused, lane, dist, y, things, coins, pull, guarded, floor, gaps: chunks.filter(c => c.split.visible).map(c => c.position.z), R, race: RACE, path, ghosts: ghosts.length }), advance(n, unseen) { for (let i = 0; i < n; i++) if (RACE) { step(RACE_STEP); step(RACE_STEP); } else step(1 / 60); if (!unseen) draw(); }, stop() { if (mode === 'play') count(); mode = 'left'; mist.forEach(m => m.dispose()); dome.geometry.dispose(); dome.material.dispose(); cancelAnimationFrame(raf); removeEventListener('keydown', key); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; Object.values(geo).forEach(g => g.dispose()); Object.values(mats).forEach(m => m.dispose()); joined.dispose(); world.background.dispose(); } };
 }

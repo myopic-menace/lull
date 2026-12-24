@@ -47,7 +47,7 @@ function blocksView(el, app) {
   const old = () => [M === 'rush' ? G.rush : G.best, RACE ? G[M] : 0]; let [was, wasTime] = old(), late = 0, lv = g.level;
   function landed(r) {
     if (!r) return; G.lines += r.length; if (r.length && M === 'classic' && g.level > lv && !g.note) g.note = `Level ${g.level}`; lv = g.level;
-    if (r.length && app.did('blocks', { rows: r.length, [{ 3: 'three', 4: 'four' }[r.length]]: 1, combo: g.combo, score: g.score })) g.note = 'Goal done'; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place', r.length);
+    if (r.length && app.did('blocks', { rows: r.length, [{ 3: 'three', 4: 'four' }[r.length]]: 1, combo: g.combo, score: g.score })) g.note = 'Goal done'; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place', r.length); if (!r.length) app.buzz('tick');
     if (r.length) { flash = { rows: r, t: .22 }; app.buzz('tap'); }
     if (g.over) { paused = true; soft = false; late = performance.now(); G.games++; app.sfx(g.won ? 'win' : 'hit'); app.buzz(g.won ? 'win' : 'hit'); if (g.won && RACE) G[M] = Math.min(G[M] || 1e9, g.time); store(); card(); }
   }
@@ -59,7 +59,7 @@ function blocksView(el, app) {
     if (!paused || flash || word) raf = requestAnimationFrame(loop);
   };
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
-  const act = { left: () => g.shift(-1) && app.sfx('slip'), right: () => g.shift(1) && app.sfx('slip'), turn: () => g.turn(1) && app.sfx('turn'), back: () => g.turn(-1) && app.sfx('turn'), drop: () => landed(g.drop()), down: () => { soft = true; } };
+  const act = { left: () => g.shift(-1) && app.sfx('slip'), right: () => g.shift(1) && app.sfx('slip'), turn: () => g.turn(1) && app.sfx('turn'), back: () => g.turn(-1) && app.sfx('turn'), drop: () => { landed(g.drop()); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) q('#bc').animate([{}, { transform: 'translateY(5px)' }, {}], { duration: 130, easing: 'ease-out' }); }, down: () => { soft = true; } };
   const fresh = () => { [was, wasTime] = old(); g = begin(); lv = g.level; shown = ''; paused = false; q('#gc').hidden = true; run(); };
   function wake() { if (!paused) return false; if (g.over) { if (performance.now() - late > 500) fresh(); return true; } paused = false; q('#gc').hidden = true; run(); return true; }
   function pause() { if (paused) return false; paused = true; soft = false; letGo(); store(); card(); return true; }
@@ -67,12 +67,31 @@ function blocksView(el, app) {
   const held = {}; let rep, repBy = null; const letGo = () => { clearTimeout(rep); clearInterval(rep); repBy = null; };
   el.onpointerdown = e => {
     if (e.target.closest('[data-a],[data-cat]') || wake()) return;
-    const k = e.target.closest('[data-k]')?.dataset.k || (e.target.id === 'bc' ? (unit(el, e)[0] < 206 ? 'back' : 'turn') : ''); if (!k) return;
+    if (e.target.id === 'bc') { if (!pull) { const [a, b] = unit(el, e); pull = { id: e.pointerId, x: a, y: b, x0: a, y0: b, t: e.timeStamp, axis: '' }; } return; }
+    const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
     held[e.pointerId] = k; act[k]();
     if (k === 'left' || k === 'right') { letGo(); repBy = e.pointerId; rep = setTimeout(() => { rep = setInterval(() => { if (!paused) act[k](); }, 45); }, 190); }
   };
-  el.onpointerup = el.onpointercancel = e => { if (held[e.pointerId] === 'down') soft = false; if (repBy === e.pointerId) letGo(); delete held[e.pointerId]; };
-  el.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'hold' && !paused && g.hold()) { app.sfx('turn'); if (g.over || g.note) landed([]); } if (a === 'fresh') { store(); fresh(); } if (a === 'mode') modes(); };
+  // On the board itself: drag sideways to move the piece along with your finger, drag down to lower it, flick down to drop it, tap to turn it.
+  let pull = null;
+  el.onpointermove = e => {
+    if (!pull || e.pointerId !== pull.id || paused) return; const [a, b] = unit(el, e), way = pull;
+    if (!way.axis) { if (Math.hypot(a - way.x0, b - way.y0) < 12) return; way.axis = Math.abs(a - way.x0) >= Math.abs(b - way.y0) ? 'x' : 'y'; }
+    if (way.axis === 'x') while (Math.abs(a - way.x) >= C * .8) { const d = Math.sign(a - way.x); way.x += d * C * .8; act[d < 0 ? 'left' : 'right'](); }
+    else if (e.timeStamp - way.t > 200 && way.at === undefined) { way.at = g.queue.length; way.y = b; } // slower than a flick, so it lowers row by row
+    else if (way.at === g.queue.length) while (b - way.y >= C) { way.y += C; g.down(true); }
+  };
+  const letDown = e => {
+    if (pull?.id !== e.pointerId) return; const way = pull, [a, b] = unit(el, e); pull = null; if (paused || e.type === 'pointercancel') return;
+    if (!way.axis) act[way.x0 < 206 ? 'back' : 'turn'](); else if (way.axis === 'y' && b - way.y0 > 45 && e.timeStamp - way.t < 260) act.drop();
+  };
+  el.onpointerup = el.onpointercancel = e => { letDown(e); if (held[e.pointerId] === 'down') soft = false; if (repBy === e.pointerId) letGo(); delete held[e.pointerId]; };
+  el.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'hold' && !paused && g.hold()) { app.sfx('turn'); if (g.over || g.note) landed([]); } if (a === 'fresh') over(); if (a === 'mode') modes(); };
+  function over() { // asks first: a long game is worth more than a stray tap
+    app.sfx('tap'); app.sheet(`<h2 class="h2">Start over?</h2><p>This ends the game you’re on, at ${M === 'calm' || M === 'sprint' ? some(g.lines, 'line', 'lines') : some(g.score, 'point', 'points')}.</p><button class="pill wide" data-k="1">Keep playing</button><button class="pill plain wide" data-n="1">Start over</button>`, e => {
+      if (e.target.closest('[data-k]')) { app.closeSheet(); wake(); } if (e.target.closest('[data-n]')) { app.closeSheet(); store(); fresh(); }
+    });
+  }
   function modes(mode = M, start = G.start) { // nothing changes until Start
     const best = blocksBest(G);
     const waits = mode === M ? started() : G.kept[mode]; // each way to play keeps its own game
@@ -84,5 +103,5 @@ function blocksView(el, app) {
     });
   }
   draw(); hud(); card(); run();
-  return { state: () => Object.assign(g, { paused }), pause, stop() { store(); cancelAnimationFrame(raf); letGo(); el.onpointerdown = el.onpointerup = el.onpointercancel = el.onclick = null; } };
+  return { state: () => Object.assign(g, { paused }), pause, stop() { store(); cancelAnimationFrame(raf); letGo(); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
 }

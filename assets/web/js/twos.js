@@ -30,21 +30,23 @@ function twosView(el, app) {
   const keep = () => { G.past.push(G.cur); if (G.past.length > 20) G.past.shift(); };
   function go(d) {
     const o = Twos.slide(G.cur, d); if (!o) return;
-    const was = Twos.top(G.cur), gone = o.gone, old = Object.fromEntries(G.cur.tiles.map(t => [t.id, t.v])), made = Math.max(...o.tiles.map(t => old[t.id] && old[t.id] !== t.v ? t.v : 0)); had = Math.max(GOAL, G.top || 0), got = { join: gone.length, points: o.score - G.cur.score }; delete o.gone; keep(); G.cur = Twos.add(o, r);
-    for (const t of o.tiles) if (old[t.id] && old[t.id] !== t.v) got['t' + t.v] = (got['t' + t.v] || 0) + 1; const goal = app.did('twos', got); draw(gone); app.save();
+    const was0 = G.cur.score, was = Twos.top(G.cur), gone = o.gone, old = Object.fromEntries(G.cur.tiles.map(t => [t.id, t.v])), made = Math.max(...o.tiles.map(t => old[t.id] && old[t.id] !== t.v ? t.v : 0)); had = Math.max(GOAL, G.top || 0), got = { join: gone.length, points: o.score - G.cur.score }; delete o.gone; const anew = o.score > (G.cur.seen || 0); o.no = G.cur.no || 0; if (!anew) o.seen = G.cur.seen; else got.points = o.score - Math.max(G.cur.score, G.cur.seen || 0); keep(); G.cur = Twos.add(o, r); // seen: how far this game got before you took moves back. Those count for goals only once
+    for (const t of o.tiles) if (old[t.id] && old[t.id] !== t.v) got['t' + t.v] = (got['t' + t.v] || 0) + 1; const goal = anew || !gone.length ? app.did('twos', anew ? got : {}) : ''; draw(gone); app.save(); if (o.score > was0) lift(o.score - was0); if (made >= 64) app.buzz('tick');
     app.sfx(gone.length ? 'merge' : 'slip', made ? Math.min(12, Math.log2(made) - 2) : 0); if (Twos.stuck(G.cur)) { if (!G.counted) { G.counted = true; S.games++; } app.save(); app.sfx('hit'); app.buzz('hit'); }
     else if (was < GOAL && Twos.top(G.cur) >= GOAL) { app.sfx('win'); app.buzz('win'); app.say(`You made ${GOAL}! Keep going`); }
     else if (Twos.top(G.cur) > had) { app.sfx('win'); app.buzz('win'); app.say(`Your first ${Twos.top(G.cur)}!`); }
     else if (goal) app.say(goal);
   }
+  // What a swipe was worth floats up from the score.
+  const lift = n => { q('.plus')?.remove(); const d = document.createElement('i'); d.className = 'plus'; d.textContent = '+' + n.toLocaleString(); q('#sc').parentElement.append(d); d.onanimationend = () => d.remove(); };
   let s = null;
   el.onpointerdown = e => { if (!e.target.closest('button')) s = [e.clientX, e.clientY]; };
   el.onpointermove = e => { if (!s) return; const a = e.clientX - s[0], b = e.clientY - s[1]; if (Math.hypot(a, b) < 18) return; s = null; go(Math.abs(a) > Math.abs(b) ? (a < 0 ? 'left' : 'right') : b < 0 ? 'up' : 'down'); };
   el.onpointerup = el.onpointercancel = () => { s = null; };
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'new' || a === 'again') { if (a === 'new' && G.cur.score > 200 && !Twos.stuck(G.cur)) app.say('Undo brings the old game back'); G.beat = G.best; G.counted = false; keep(); G.cur = Twos.start(r, N); draw(); app.sfx('slip'); app.save(); }
-    if (a === 'undo' && G.past.length) { G.cur = G.past.pop(); draw(); app.sfx('slip'); app.save(); }
+    if (a === 'new' || a === 'again') { if (a === 'new' && G.cur.score > 200 && !Twos.stuck(G.cur)) app.say('Undo brings the old game back'); G.beat = G.best; G.counted = false; keep(); G.cur = { ...Twos.start(r, N), no: (G.cur.no || 0) + 1 }; draw(); app.sfx('slip'); app.save(); }
+    if (a === 'undo' && G.past.length) { const was = G.cur, o = G.past.pop(), seen = Math.max(o.seen || 0, (o.no || 0) === (was.no || 0) ? Math.max(was.seen || 0, was.score) : 0); G.cur = seen ? { ...o, seen } : o; draw(); app.sfx('slip'); app.save(); }
     if (a === 'size') app.sheet(`<h2 class="h2">Board</h2><div role="radiogroup">${TWOS_SIZES.map(([n, t, goal]) => { const best = n === 4 ? S.best : S.boards[n]?.best; return `<button class="line" role="radio" data-z="${n}" aria-checked="${n === N}"><span><b>${t}</b><small>${n} by ${n}, try for ${goal}. ${best ? `Best ${best.toLocaleString()}` : 'Not played yet'}</small></span><i class="dot"></i></button>`; }).join('')}</div><p class="rules">Each board keeps its own game, so you can come back to it.</p>${howRow('twos')}`, v => {
       const z = +v.target.closest('[data-z]')?.dataset.z; if (!z) return; app.sfx('tap'); app.closeSheet(); if (z !== N) { app.save(); S.size = z; app.redraw(); }
     });

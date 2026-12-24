@@ -5,6 +5,7 @@ const DAILY_FIRST = Date.UTC(2026, 11, 1) / 864e5; // the calendar goes back to 
 const DAILY = { sol: 'Solitaire', nono: 'Nonogram', sudoku: 'Sudoku', mines: 'Minesweeper' };
 const dailyRandom = (day, game) => Solitaire.random(day * 16 + Object.keys(DAILY).indexOf(game));
 const dailyDeal = day => { const n = day * 1103 % DEALS[1].length; let seed = 0; for (let i = 0; i <= n; i++) seed += parseInt(DEALS[1][i], 36); return { seed, draw: 1 }; };
+const dailyDealLevel = day => ['easy', 'medium', 'hard'][DEAL_LEVELS[1][day * 1103 % DEALS[1].length] - 1];
 const dailyLevel = day => ['easy', 'medium', 'medium', 'hard', 'medium', 'hard', 'expert'][(day + 3) % 7]; // Monday is the easiest, Sunday the hardest
 const dailySize = day => (day + 3) % 7 > 4 ? 15 : 10; // a large pattern at the weekend
 // Days in a row with at least one puzzle finished. Today only counts once it has one, and doesn't break the row before that.

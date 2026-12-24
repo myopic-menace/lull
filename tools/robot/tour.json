@@ -22,6 +22,8 @@
     { "name": "Pyramid", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:sol", "wait:1500", "New", "Pyramid", "Deal new cards"], "explore": 14 },
     { "name": "Yukon", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:sol", "wait:1500", "New", "Yukon", "Deal new cards"], "explore": 14 },
     { "name": "Golf", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:sol", "wait:1500", "New", "Golf", "Deal new cards"], "explore": 14 },
+    { "name": "The long road", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:sol", "wait:1500", "New", "The long road"], "see": "Stops won" },
+    { "name": "Race of the day", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:fly", "wait:2500", "Race of the day"], "see": "Fly freely" },
     { "name": "Nonogram", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:nono", "wait:1500"], "see": "Mark empty" },
     { "name": "Nonogram pictures", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:nono", "wait:1500", "Pictures"], "see": "uncovered" },
     { "name": "How to play", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:nono", "wait:1500", "Pictures", "How to play"], "see": "Got it", "explore": 4 },

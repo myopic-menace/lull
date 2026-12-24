@@ -48,10 +48,11 @@
     function drop() { if (g.over) return []; const y = ghost().y; g.score += 2 * (y - g.p.y); g.p = { ...g.p, y }; return lock(); }
     function hold() { if (g.over || !g.canHold) return false; const k = g.p.k; spawn(g.held); g.held = k; g.canHold = false; return true; }
     const pace = () => Math.pow(.8 - (Math.min(g.level, 20) - 1) * .007, Math.min(g.level, 20) - 1); // seconds a row
+    let eased = false; // whether Down was held the last time
     // Call every frame. Returns the rows cleared, or null while the piece is still falling.
     function tick(dt, soft) {
       if (g.over) return null;
-      g.time += dt; if (g.mode === 'rush' && g.time >= RUSH) { g.time = RUSH; g.over = g.won = true; return []; } g.fall += dt; const step = soft ? Math.min(.04, pace()) : pace();
+      g.time += dt; if (g.mode === 'rush' && g.time >= RUSH) { g.time = RUSH; g.over = g.won = true; return []; } g.fall += dt; const step = soft ? Math.min(.04, pace()) : pace(); if (soft && !eased) g.fall = Math.min(g.fall, step); eased = soft; // a tap on Down is one row, however long the piece has waited
       while (g.fall >= step) { g.fall -= step; if (!down(soft)) { g.fall = 0; break; } }
       if (!fits({ ...g.p, y: g.p.y + 1 })) { g.rest += dt; if (g.rest >= .5) return lock(); }
       return null;
