@@ -2,22 +2,23 @@
 const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksView, slap: ratSlapView, sol: solitaireView, nono: nonogramView, sudoku: sudokuView, mines: minesView };
 {
   const $ = i => document.getElementById(i);
+  const healed = Copy.heal(localStorage, window.LullNative?.spare?.());
   let who = Players.read(localStorage);
   const player = () => who.list.find(p => p.id === who.now), several = () => who.list.length > 1;
   let lost = false; // a save that couldn't be read
   function load(key) {
     const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0, goal: 0, tally: 0, race: null, raced: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0, race: null, raced: 0 },
       sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0, up: false }, road: { at: 0, cur: null, stars: {} } }, daily: { day: 0, games: {}, done: {}, late: {}, quick: { day: 0, n: 0, done: {} } },
-      twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0, goal: 0, tally: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, dig: 0, rush: 0, games: 0, lines: 0, kept: {}, goal: 0, tally: 0 },
-      slap: { cur: null, two: false, level: 'match', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, pace: 900, rules: {}, foe: '', cats: {}, goal: 0, tally: 0 },
-      nono: { cur: null, size: 10, kept: {}, solved: {}, murals: {}, patterns: 0, clean: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
+      twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0, goal: 0, tally: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, dig: 0, rush: 0, foe: 'match', every: 2.4, versus: {}, games: 0, lines: 0, kept: {}, goal: 0, tally: 0 },
+      slap: { cur: null, two: false, level: 'match', won: 0, lost: 0, row: 0, bestRow: 0, streak: 0, fast: 0, pace: 900, rules: {}, foe: '', cats: {}, goal: 0, tally: 0 },
+      nono: { cur: null, size: 10, kept: {}, solved: {}, murals: {}, patterns: 0, clean: 0, sketch: null, drawn: [], drew: 0, mine: {}, shelf: false, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
     try { // take what was saved, keep the shape above
       const o = JSON.parse(localStorage.getItem(key)) || {};
       for (const k of ['sound', 'buzz']) if (typeof o[k] === 'boolean') data[k] = o[k];
       const same = (a, b) => a === null ? typeof b === 'object' : (typeof a === typeof b && b !== null && Array.isArray(a) === Array.isArray(b)); // a part of the wrong kind is left out
       const take = (to, from) => { for (const k in from) if (!(k in to) || same(to[k], from[k])) to[k] = k === 'opts' ? take(to[k], from[k]) : from[k]; return to; };
       for (const k of [...Object.keys(GAMES), 'daily']) take(data[k], o[k]);
-      if (!TWOS_SIZES.some(z => z[0] === data.twos.size)) data.twos.size = 4; if (!BLOCK_MODES.some(m => m[0] === data.blocks.mode)) data.blocks.mode = 'classic';
+      if (!TWOS_SIZES.some(z => z[0] === data.twos.size)) data.twos.size = 4; if (!BLOCK_MODES.some(m => m[0] === data.blocks.mode)) data.blocks.mode = 'classic'; if (!BOLT_PLAYS.some(b => b[0] === data.blocks.foe)) data.blocks.foe = 'match';
       if (!SUDOKU_KINDS.some(k => k[0] === data.sudoku.kind)) data.sudoku.kind = 'classic';
       if (!SOL_NAMES[data.sol.kind]) data.sol.kind = 'klondike'; { const r = data.sol.road; if (!r.stars || typeof r.stars !== 'object') r.stars = {}; if (!ROAD[r.at - 1]) r.at = 0; }
       if (data.slap.foe && !CATS.LOOK[data.slap.foe]) data.slap.foe = ''; if (!FLY_WORLDS[data.fly.world]) data.fly.world = 'sub'; if (!RUNNERS[data.run.hero]) data.run.hero = 'fox';
@@ -29,6 +30,8 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   function keep(key, o, raw) { try { localStorage.setItem(key, raw ? o : JSON.stringify(o)); return true; } catch (e) { return false; /* storage is full */ } };
   let full = false; // said once that nothing can be saved
   const save = () => { const ok = keep(Players.slot(who.now), data); if (!ok && !full) say('Your phone is out of space, so your games can’t be saved'); full = !ok; return ok; };
+  // A second copy of everything in a file of Android's own, renewed when you leave the app and when the players change.
+  let spared = ''; const spare = () => { if (!window.LullNative?.keepSpare) return; const t = Copy.make(localStorage, '', 0); if (t !== spared) window.LullNative.keepSpare(spared = t); };
   // Text as large as the phone is set to. Sheets never get narrower than a small phone, and the boards already fill the screen.
   let larger = window.LullNative?.text?.() || 1; const text = () => { const n = Math.max(1, Math.min(1.6, larger)), s = document.documentElement.style; s.setProperty('--text', Math.min(n, 1.3)); s.setProperty('--sheet', Math.max(1, Math.min(n, innerWidth / 320))); }; text();
   const sfx = (n, x) => { if (data.sound) Sound.play(n, x); };
@@ -40,7 +43,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   let homeDay = 0;
   function home() {
     homeDay = dayNumber();
-    const s = data.sol, wins = Object.values(s.stats).reduce((a, g) => a + g.won, 0), count = g => Object.values(g.stats).reduce((a, l) => a + l.won, 0), pics = Object.keys(data.nono.solved).length, solCur = s.road.at ? s.road.cur : s.kind === 'klondike' ? s.cur : s.games[s.kind], going = solCur && solCur.log?.length && !solCur.done, today = data.daily.done[dayNumber()] || {}, did = Object.keys(today).length;
+    const s = data.sol, wins = Object.values(s.stats).reduce((a, g) => a + g.won, 0), count = g => Object.values(g.stats).reduce((a, l) => a + l.won, 0), pics = Object.keys(data.nono.solved).length, going = [s.road.at ? s.road.cur : null, s.kind === 'klondike' ? s.cur : s.games[s.kind]].some(c => c && c.log?.length && !c.done), today = data.daily.done[dayNumber()] || {}, did = Object.keys(today).length;
     const twosBest = data.twos.size === 4 ? data.twos.best : data.twos.boards[data.twos.size]?.best; // a tile shows the best of what it opens
     const TILES = { 'Five minutes': [['fly', FLY_WORLDS[data.fly.world], data.fly.best[data.fly.world] ? `Best ${data.fly.best[data.fly.world]}` : 'Three worlds to fly'], ['run', 'Rooftop Dash', data.run.best ? `Best ${data.run.best.toLocaleString()} m` : 'Run, jump and slide'],
         ['twos', '2048', twosBest ? `Best ${twosBest.toLocaleString()}` : 'Slide and match'], ['blocks', 'Falling Blocks', data.blocks.cur && data.blocks.cur.score ? 'Game waiting' : blocksBest(data.blocks)[data.blocks.mode] ? blocksBest(data.blocks)[data.blocks.mode] : 'Fill the rows'], ['slap', 'Rat Slap', 'Bolt, five cats or a friend']],
@@ -57,7 +60,23 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   $('home').onclick = e => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) { sfx('tap'); if (g === 'today') daily(); else open(g); } if (e.target.closest('#gear')) settings(); if (e.target.closest('#who')) { sfx('tap'); viaGear = false; players(); } };
   function settings() {
     const row = (n, t, d) => `<button class="line" role="switch" data-o="${n}" aria-checked="${data[n]}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
-    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, tiles, wings and footsteps')}${row('buzz', 'Vibration', 'Small taps as you play, more when you crash or win')}<button class="line" data-n="1"><span><b>Your numbers</b><small>Wins, best times and records in every game</small></span>${ico('right')}</button><button class="line" data-p="1"><span><b>Players</b><small>${several() ? `${esc(player().name)} is playing` : 'Separate scores and saved games for someone else'}</small></span>${ico('right')}</button><p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } if (e.target.closest('[data-n]')) { sfx('tap'); numbers(); } if (e.target.closest('[data-p]')) { sfx('tap'); viaGear = true; players(); } });
+    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, tiles, wings and footsteps')}${row('buzz', 'Vibration', 'Small taps as you play, more when you crash or win')}<button class="line" data-n="1"><span><b>Your numbers</b><small>Wins, best times and records in every game</small></span>${ico('right')}</button><button class="line" data-p="1"><span><b>Players</b><small>${several() ? `${esc(player().name)} is playing` : 'Separate scores and saved games for someone else'}</small></span>${ico('right')}</button>${window.LullNative?.copyOut ? `<button class="line" data-keep="1"><span><b>Keep a copy</b><small>Scores and saved games${several() ? ' of everyone' : ''}, also for a new phone</small></span>${ico('right')}</button>` : ''}<p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } if (e.target.closest('[data-n]')) { sfx('tap'); numbers(); } if (e.target.closest('[data-p]')) { sfx('tap'); viaGear = true; players(); } if (e.target.closest('[data-keep]')) { sfx('tap'); copies(); } });
+  }
+  // Everything in one file. Android asks where it goes, or which one to open.
+  function copies() {
+    say(''); const before = localStorage.getItem(Copy.BEFORE);
+    sheet(`<h2 class="h2">Keep a copy</h2><p>One file with ${several() ? 'every player’s' : 'all your'} scores, settings and saved games. Keep it somewhere safe, or open it in Lull on a new phone.</p><button class="pill wide" data-n="1">Save a copy</button><button class="pill plain wide" data-i="1">Open a copy</button>${before ? '<button class="pill plain wide" data-u="1">Undo the last copy you opened</button>' : ''}`, e => {
+      const hit = k => e.target.closest(`[data-${k}]`); if (hit('n') || hit('i') || hit('u')) sfx('tap');
+      if (hit('n')) { save(); window.LullNative.copyOut(`Lull ${new Date().toLocaleDateString('sv')}.json`); } if (hit('i')) window.LullNative.copyIn(); if (hit('u')) bring(before, true);
+    }, { up: settings });
+  }
+  function bring(text, undo) { // asks first, and what was here can be put back
+    const o = Copy.read(text); if (!o) return say('That file isn’t a copy from Lull'); const names = Copy.names(o), now = Copy.names(Copy.read(Copy.make(localStorage)) || { players: null, saves: {} }), list = l => l.map(esc).join(', ');
+    sheet(`<h2 class="h2">${undo ? 'Put back what was here?' : 'Open this copy?'}</h2><p>${o.when ? `From ${new Date(o.when).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${names.length > 1 ? ', with ' + list(names) : ''}. ` : ''}It takes the place of ${now.length > 1 ? `everything of ${list(now)}` : 'your scores and saved games'} on this phone.${undo ? '' : ' You can undo it from Settings.'}</p><button class="pill wide" data-n="1">Leave it as it is</button><button class="pill plain wide" data-y="1">${undo ? 'Put it back' : 'Open the copy'}</button>`, e => {
+      if (e.target.closest('[data-n]')) { sfx('tap'); closeSheet(); } if (!e.target.closest('[data-y]')) return; save();
+      if (!Copy.put(localStorage, o, Copy.make(localStorage, window.LullNative?.version?.() || '', Date.now()))) return say('Your phone is out of space, so nothing was changed');
+      who = Players.read(localStorage); Object.assign(data, load(Players.slot(who.now))); closeSheet(); spare(); home(); sfx('win'); say(undo ? 'Everything is back' : 'The copy is open');
+    }, { up: copies });
   }
   // Players: each has saves of their own. Only ever opened from the opening screen, so no game is running.
   function become(next, gone) { // the list as it will be, and who leaves it. False if the phone has no room to write it down
@@ -65,7 +84,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     if (!gone && !save() || !keep(Players.KEY, next)) { say('Your phone is out of space'); return false; }
     const on = who.now, { sound, buzz } = data, fresh = localStorage.getItem(Players.slot(next.now)) === null; who = next;
     if (who.now !== on) { Object.assign(data, load(Players.slot(who.now))); if (fresh) Object.assign(data, { sound, buzz }); save(); }
-    home(); return true;
+    spare(); home(); return true;
   }
   function players() {
     say('');
@@ -147,13 +166,14 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const app = { data, daily: 0, racing: 0, // racing: the day whose race is on, 0 for a game of your own
     race(on) { app.racing = on ? dayNumber() : 0; sfx('tap'); app.redraw(); },
     rivals: g => several() ? who.list.filter(p => p.id !== who.now).flatMap(p => { const r = load(Players.slot(p.id))[g].race; return r?.day === app.racing && r.best && Array.isArray(r.path) ? [{ name: p.name, best: r.best, path: r.path }] : []; }) : [], // the others who ran it today
+    drawings: () => who.list.flatMap(p => (p.id === who.now ? data : load(Players.slot(p.id))).nono.drawn.map(d => ({ ...d, who: p.id, by: p.name, mine: p.id === who.now }))),
     today() { const d = app.daily; goHome(); daily(d || undefined); },
     slot: s => app.daily ? { get cur() { return data.daily.games[app.daily + '-' + where] || null; }, set cur(c) { data.daily.games[app.daily + '-' + where] = c; } } : s, // where a game is kept: your own, or today's
     dailyWon(t) { const l = data.daily[app.daily === dayNumber() ? 'done' : 'late'], d = l[app.daily] = l[app.daily] || {}, all = Object.keys(d).length; d[where] = d[where] ? Math.min(d[where], t) : t || 1; return all === 3 && Object.keys(d).length === 4 ? 'All four done' : 'Puzzle solved'; },
     did, goalLine, quickLine, save, sfx, buzz, say, sheet, closeSheet, sheetOpen: () => !$('sheet').hidden, home: goHome, guard, guardBoard, redraw: () => show(where) };
   function show(g) {
     if (where === 'home') homeAt = $('home').scrollTop;
-    view?.stop(); view = null; where = g; guard(0, 0);
+    view?.stop(); view = null; if (where !== g) say(''); where = g; guard(0, 0);
     const box = $('game'); box.hidden = g === 'home'; $('home').hidden = g !== 'home';
     window.LullNative?.play?.(g === 'fly' || g === 'run'); if (g === 'home') dim(); else stir();
     if (g === 'home') { $('around').hidden = true; box.innerHTML = ''; home(); $('home').scrollTop = homeAt; return; } // where you left it
@@ -184,11 +204,14 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) { closeSheet(); show(where); } },
     text(n) { larger = n; text(); },
     back() { if (!$('sheet').hidden) { if (onUp) { sfx('tap'); onUp(); } else closeSheet(); return true; } if (where === 'home') return false; const why = $('game').querySelector('.why'); if (why) { why.close(); return true; } if (view?.pause?.()) return true; goHome(); return true; },
+    copy() { save(); return Copy.make(localStorage, window.LullNative?.version?.() || '', Date.now()); }, // Android writes it to the file you chose
+    copied(ok) { if (ok) closeSheet(); say(ok ? 'Your copy is saved' : 'The copy couldn’t be saved. Try another place'); },
+    opened(t) { if (t === null) return say('That file couldn’t be opened'); if (where !== 'home') goHome(); bring(t); },
     start(g) { if (g !== 'today' && !Object.hasOwn(GAMES, g)) return; closeSheet(); if (where === g && !app.daily) return; if (g === 'today') { goHome(); daily(); } else open(g); }, // from a shortcut on the app icon
-    sleep() { view?.pause?.(); save(); Sound.sleep(); },
+    sleep() { view?.pause?.(); if (save()) spare(); Sound.sleep(); },
     get view() { return view; }, data, open, did
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return window.Lull.sleep(); if (where === 'home' && homeDay !== dayNumber()) { const y = $('home').scrollTop; home(); $('home').scrollTop = y; if (dailyOn && dailyOn !== dayNumber()) daily(); } }); // a new day has begun since you last looked
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return window.Lull.sleep(); if (app.racing && app.racing !== dayNumber() && view?.state?.().mode !== 'play') { app.race(1); say('A new race for today'); } if (where === 'home' && homeDay !== dayNumber()) { const y = $('home').scrollTop; home(); $('home').scrollTop = y; if (dailyOn && dailyOn !== dayNumber()) daily(); } }); // a new day has begun since you last looked
   let size = innerWidth + 'x' + innerHeight;
   addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; text(); if (where !== 'home') { closeSheet(); show(where); } });
   addEventListener('contextmenu', e => e.preventDefault());
@@ -201,6 +224,6 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   });
   for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, letGo);
   $('game').addEventListener('click', e => { if (held && e.isTrusted) { held = false; e.stopPropagation(); } }, true); // letting go is not one more
-  show('home'); if (lost) say('Your saved games couldn’t be read');
+  show('home'); if (healed) say('Your scores and games were brought back from the spare copy'); else if (lost) say('Your saved games couldn’t be read');
   (window.requestIdleCallback || setTimeout)(() => need3D().catch(() => {})); // ready before it is wanted
 }

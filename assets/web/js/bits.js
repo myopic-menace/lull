@@ -44,7 +44,7 @@ function allNumbers(d) {
   add('Flyer', [...Object.entries(FLY_WORLDS).map(([k, t]) => some(d.fly.best[k], `${t}, best`)), some(d.fly.flights, 'Flights'), some(d.fly.passed, 'Gates passed'), some(d.fly.raced, 'Days raced'), some(d.fly.goal, 'Goals done')]);
   add('Rooftop Dash', [some(d.run.best, 'Best', n(d.run.best) + ' m'), some(d.run.runs, 'Runs'), some(d.run.metres, 'All together', n(d.run.metres) + ' m'), some(d.run.gems, 'Gems'), some(d.run.raced, 'Days raced'), some(d.run.goal, 'Goals done')]);
   add('2048', [some(d.twos.best, 'Best'), some(d.twos.top, 'Highest tile', String(d.twos.top)), ...[3, 5].map(k => some(d.twos.boards[k]?.best, `Best, ${k} by ${k}`)), some(d.twos.games, 'Games'), some(d.twos.goal, 'Goals done')]);
-  add('Falling Blocks', [some(d.blocks.best, 'Best'), some(d.blocks.sprint, 'Forty lines', mmss(Math.floor(d.blocks.sprint))), some(d.blocks.rush, 'Two minutes'), some(d.blocks.dig, 'Dig out', mmss(Math.floor(d.blocks.dig))), some(d.blocks.calm, 'Calm, most lines'), some(d.blocks.lines, 'Lines all together'), some(d.blocks.goal, 'Goals done')]);
+  add('Falling Blocks', [some(d.blocks.best, 'Best'), some(d.blocks.sprint, 'Forty lines', mmss(Math.floor(d.blocks.sprint))), some(d.blocks.rush, 'Two minutes'), some(d.blocks.dig, 'Dig out', mmss(Math.floor(d.blocks.dig))), some(d.blocks.calm, 'Calm, most lines'), boltGames(d.blocks).some(Boolean) ? ['Against Bolt', `${n(boltGames(d.blocks)[0])} won, ${n(boltGames(d.blocks)[1])} lost`] : null, some(d.blocks.lines, 'Lines all together'), some(d.blocks.goal, 'Goals done')]);
   add('Rat Slap', [d.slap.won + d.slap.lost ? ['Against Bolt', `${n(d.slap.won)} won, ${n(d.slap.lost)} lost`] : null, some(Object.values(d.slap.cats).filter(c => c[0]).length, 'Cats beaten', `${Object.values(d.slap.cats).filter(c => c[0]).length} of 5`), some(d.slap.bestRow, 'Best streak'), some(d.slap.fast, 'Fastest slap', (d.slap.fast / 1000).toFixed(2) + ' s'), some(d.slap.goal, 'Goals done')]);
   return out.length ? out : [['Nothing yet', [['Play a game and it shows up here', '']]]];
 }
@@ -54,7 +54,7 @@ function records(d) {
   return [
     ['Longest row of daily puzzles', dailyRow(d.daily.done, dayNumber()).best, x => `${x} ${x === 1 ? 'day' : 'days'}`], ...Object.entries(FLY_WORLDS).map(([k, t]) => [t, d.fly.best[k], n]), ['Rooftop Dash', d.run.best, x => n(x) + ' m'],
     ['2048', d.twos.best, n], ['2048, 3 by 3', d.twos.boards[3]?.best, n], ['2048, 5 by 5', d.twos.boards[5]?.best, n],
-    ['Falling Blocks', b.best, n], ['Falling Blocks, two minutes', b.rush, n], ['Falling Blocks, forty lines', b.sprint, time, true], ['Falling Blocks, dig out', b.dig, time, true],
+    ['Falling Blocks', b.best, n], ['Falling Blocks, two minutes', b.rush, n], ['Falling Blocks, forty lines', b.sprint, time, true], ['Falling Blocks, dig out', b.dig, time, true], ['Falling Blocks, wins against Bolt', boltGames(b)[0], n],
     ['Fastest slap', d.slap.fast, x => (x / 1000).toFixed(2) + ' s', true], ['Solitaire games won', sum(d.sol.stats), n], ['Stars on the long road', roadStars(d), n], ['Nonogram pictures', Object.keys(d.nono.solved).length, n], ['Mural pieces', Object.keys(d.nono.murals).length, n], ['Sudokus solved', sum(d.sudoku.stats), n], ['Minefields cleared', sum(d.mines.stats), n], ['Goals done', Object.keys(GOAL_NAMES).reduce((a, g) => a + d[g].goal, 0), n], ['Quick goals of the day', Object.keys(d.daily.quick.done).length, n]
   ];
 }
@@ -89,7 +89,7 @@ const HOW_ART = {
 const HOW_CARDS = ['Tap a card and it goes where it fits, or drag it yourself. Hint lights up a good move.'];
 const HOW = {
   twos: () => ['2048', [HOW_ART.tiles(4, '+', 4, '=', 8), 'Swipe and every tile slides that way. Two alike that meet become one, worth both together.', 'A new tile comes after each swipe. The game ends when the board is full and nothing matches.', 'It helps to keep your highest tile in a corner.']],
-  blocks: () => ['Falling Blocks', ['Fill a row from side to side and it clears. The game ends when the blocks reach the top.', '<b>Turn</b> with the round arrow, or tap the board. Its left side turns the other way.', '<b>On the board</b> you can also drag a piece sideways, pull it down, or flick down to drop it.', '<b>Down</b> moves faster while you hold it. <b>Double down</b> drops at once, where the outline shows.', '<b>Hold</b> puts a piece aside for later. Tap it again to swap.', 'Four rows at once are worth the most, and clearing with one piece after another adds up.']],
+  blocks: () => ['Falling Blocks', ['Fill a row from side to side and it clears. The game ends when the blocks reach the top.', '<b>Turn</b> with the round arrow, or tap the board. Its left side turns the other way.', '<b>On the board</b> you can also drag a piece sideways, pull it down, or flick down to drop it.', '<b>Down</b> moves faster while you hold it. <b>Double down</b> drops at once, where the outline shows.', '<b>Hold</b> puts a piece aside for later. Tap it again to swap.', 'Four rows at once are worth the most, and clearing with one piece after another adds up.', '<b>Against Bolt</b>, two rows at once send one row of rubble, three send two and four send four. The red bar shows what is coming. Clear rows to cancel it.']],
   slap: () => ['Rat Slap', ['Take turns playing a card. Take every card to win.', '<b>Slap the pile</b> when two cards match, or match with one card between them (a sandwich). The first to slap takes it. Slap wrong and you lose a card.', '<b>Jack, queen, king, ace:</b> the other player gets 1, 2, 3 or 4 chances to play one too, or you take the pile.']],
   nono: () => ['Nonogram', ['Fill squares to uncover a picture. The numbers say how many are filled in a row or column.', HOW_ART.row('3 1', '###x#'), 'Here that is a group of three, a gap, then one. There is always at least one gap between groups.', HOW_ART.row('4', '.###.', [1, 2, 3]), 'Start with the big numbers. However you place a group of four in five squares, the middle three are filled.', 'Mark a square empty when you’re sure of it. No picture ever needs a guess.']],
   sudoku: () => ['Sudoku', ['Fill every row, column and box of nine with the numbers 1 to 9, each just once. No puzzle needs a guess.', 'Tap a square, then a number. The small number under each key says how many are left.', '<b>Hold a number</b> to keep it, then tap every square it goes in.', '<b>Notes</b> writes small numbers for what is still possible. They tidy themselves up as you go.', '<b>Hint</b> shows the next step and why it is certain.']],
@@ -103,11 +103,11 @@ const howSheet = k => { const [name, l] = HOW[k](); return `<h2 class="h2">How t
 const switchRow = (k, t, d, on) => `<button class="line" role="switch" data-o="${k}" aria-checked="${!!on}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
 // levels: [[key, name, small print]]. go(level) starts a new game. more: rows of its own, and what a tap on one does.
 // kinds: [[key, name, how it plays]] for a game that comes in several; levels is then a function of the kind, and go gets it too.
-function levelSheet(app, { levels: all, level, nums, go, note = '', more, tap, kinds, kind }) {
+function levelSheet(app, { levels: all, level, nums, go, note = '', more, tap, kinds, kind, first }) {
   let on = level;
   const pick = () => kinds ? `<div class="seg">${kinds.map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div><p class="rules">${kinds.find(k => k[0] === kind)[2]}</p>` : '';
   const draw = () => { const levels = kinds ? all(kind) : all; if (levels.length && !levels.some(l => l[0] === on)) on = levels[0][0]; app.sheet(`<h2 class="h2">New game</h2>${pick()}${nums ? `<div class="nums">${nums(on, kind).map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>` : ''}<div role="radiogroup">${levels.map(([k, t, d]) => `<button class="line" role="radio" data-l="${k}" aria-checked="${k === on}"><span><b>${t}</b><small>${d}</small></span><i class="dot"></i></button>`).join('')}</div>${note.call ? note(kind) : note}<button class="pill wide" data-n="1">Start</button>${more ? more() : ''}`, e => {
-    const k = e.target.closest('[data-k]')?.dataset.k; if (k) { kind = k; app.sfx('tap'); draw(); }
+    const k = e.target.closest('[data-k]')?.dataset.k; if (k) { kind = k; if (first?.(k)) on = first(k); app.sfx('tap'); draw(); }
     const o = e.target.closest('[data-o]')?.dataset.o; if (o) { app.sfx('tap'); if (tap(o) !== false) draw(); }
     const l = e.target.closest('[data-l]')?.dataset.l; if (l) { on = l; app.sfx('tap'); draw(); }
     if (e.target.closest('[data-n]')) { app.closeSheet(); go(on, kind); }
@@ -117,7 +117,7 @@ function levelSheet(app, { levels: all, level, nums, go, note = '', more, tap, k
 // How often a level was won, and the best time. Used by Sudoku and Minesweeper.
 const levelStats = (save, l) => save.stats[l] = save.stats[l] || { played: 0, won: 0, time: 0 };
 const levelNums = save => l => { const g = levelStats(save, l); return [[g.won.toLocaleString(), 'Won'], [winRate(g), 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time']]; };
-const unaided = g => g.helped === false && !g.back ? ', no hints' : ''; // for the box at the end. A game begun before 0.18 didn't keep count, and has no mark
-const bestSay = (t, best) => best && best < t ? `. Your best is ${mmss(best)}` : '';
-// helped: something was taken back on the way, so it counts as won but the time doesn't.
+const unaided = g => g.helped === false && !g.back ? ', no hints' : g.helped === true ? ' with hints' : ''; // for the box at the end. A game begun before 0.18 didn't keep count, and has no mark
+const bestSay = (t, best, helped) => helped === true && (!best || t < best) ? '. Only a win without hints sets a best time' : best && best < t ? `. Your best is ${mmss(best)}` : '';
+// helped: there were hints, or something was taken back, so it counts as won but the time doesn't.
 function levelWon(save, l, t, helped, clean) { const g = levelStats(save, l), best = !helped && g.time && t < g.time; g.played++; g.won++; if (clean) g.clean = (g.clean || 0) + 1; if (!helped && (!g.time || best)) g.time = t; return best ? 'Your fastest win' : 'You won'; }

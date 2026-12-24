@@ -67,7 +67,7 @@ function solitaireView(el, app) {
     const o = apply(s, m);
     if (!o) return false;
     const hidden = k => k.down ? k.down.reduce((a, b) => a + b, 0) : 0, runs = k => kind === 'spider' ? k.f.length : 0, turned = hidden(o) < hidden(s), done = runs(o) > runs(s);
-    past.push(s); s = o; cur.log.push(m); clearHint();
+    past.push(s); s = o; cur.log.push(m); lit = null; clearHint();
     layout();
     moved.forEach((c, i) => { cards[c].style.zIndex = 200 + i; later(() => { cards[c].style.zIndex = at[c].z; }, 260); });
     app.sfx(done ? 'clear' : !m || turned ? 'flip' : 'card'); if (done) app.buzz('tap'); else if (m && m[2][0] === 'f') app.buzz('tick'); app.save(); climb();
@@ -78,7 +78,7 @@ function solitaireView(el, app) {
   function stuck() { if (!K.sure) return app.say('Nothing obvious left to play'); hintCard(el, app, 'No moves left. Undo and try another way, or tap New for new cards.', 'Undo', () => q('[data-a=undo]').click()); }
   function deck() { if (cur.done) return; if (!go(0)) { app.sfx('no'); if (K.noStock) app.say(K.noStock(s)); } }
 
-  let hintT, ask = 0; // ask: which hint is being looked for
+  let hintT, lit = null, ask = 0; // lit: the move the last hint showed, until another is played. ask: ask: which hint is being looked for
   function clearHint() { clearTimeout(hintT); ask++; tbl.querySelectorAll('.glow').forEach(e => e.classList.remove('glow')); }
   function hint() {
     clearHint(); cur.helped = true;
@@ -92,7 +92,7 @@ function solitaireView(el, app) {
   function point(h) {
     if (!h) return app.say(past.length ? 'Nothing left to play here. Undo may help' : 'Nothing obvious left to play');
     if (h.unsure) app.say('No sure way to win found. This may help'); if (h.lost) app.say('No way to win found from here. Undo may help');
-    if (h.draw) (s.s.length ? cards[s.s[s.s.length - 1]] : slotEl.s).classList.add('glow');
+    lit = h; if (h.draw) (s.s.length ? cards[s.s[s.s.length - 1]] : slotEl.s).classList.add('glow');
     else {
       const b = S.pile(s, h.to);
       S.pile(s, h.from).slice(-h.n).forEach(c => cards[c].classList.add('glow'));
@@ -114,7 +114,7 @@ function solitaireView(el, app) {
       cur.done = true;
       if (app.daily) note = app.dailyWon(cur.t); else {
         const g = stats(K.statKey(cur)); g.played++; g.won++; if (cur.helped === false) g.clean = (g.clean || 0) + 1; g.row++; g.bestRow = Math.max(g.bestRow, g.row);
-        if (!g.time || cur.t < g.time) { if (g.time) note = 'Your fastest win'; g.time = cur.t; }
+        if (cur.helped !== true && (!g.time || cur.t < g.time)) { if (g.time) note = 'Your fastest win'; g.time = cur.t; }
         if (K.points && s.score > (g.points || 0)) { if (g.points) note = 'Your best score'; g.points = s.score; }
         if (R) { const had = way.stars[way.at] || 0, now = 1 | (cur.helped === false ? 2 : 0) | (cur.t <= R[2] ? 4 : 0); way.stars[way.at] = had | now; cur.stars = now; }
         if (!g.moves || s.moves < g.moves) { if (g.moves && !note) note = 'Your fewest moves'; g.moves = s.moves; }
@@ -122,7 +122,7 @@ function solitaireView(el, app) {
       app.save(); app.sfx('win'); app.buzz('win');
     }
     q('[data-a=undo]').disabled = true; if (app.daily) q('[data-a=over]').disabled = true; q('.finish').hidden = true;
-    const show = () => R ? perch(endBox(el, `Stop ${way.at} done`, `${stars(way.stars[way.at])}<br>${some(s.moves, 'move', 'moves')} in ${mmss(cur.t)}${unaided(cur)}`, nextStop(way) ? 'Next stop' : 'See the road', nextStop(way) ? ['road', 'The road'] : '')) : perch(endBox(el, note || 'You won', `${K.points ? some(s.score, 'point', 'points') : some(s.moves, 'move', 'moves')} in ${mmss(cur.t)}${unaided(cur)}${app.daily ? '' : bestSay(cur.t, stats(K.statKey(cur)).time)}`, app.daily ? 'Back to today' : 'Play again'));
+    const show = () => R ? perch(endBox(el, `Stop ${way.at} done`, `${stars(way.stars[way.at])}<br>${some(s.moves, 'move', 'moves')} in ${mmss(cur.t)}${unaided(cur)}`, nextStop(way) ? 'Next stop' : 'See the road', nextStop(way) ? ['road', 'The road'] : '')) : perch(endBox(el, note || 'You won', `${K.points ? some(s.score, 'point', 'points') : some(s.moves, 'move', 'moves')} in ${mmss(cur.t)}${unaided(cur)}${app.daily ? '' : bestSay(cur.t, stats(K.statKey(cur)).time, cur.helped)}`, app.daily ? 'Back to today' : 'Play again'));
     if (!first) { cards.forEach(d => { d.style.visibility = 'hidden'; }); return show(); }
     if (FINE) return later(show, 400);
     later(() => toss(show), 420);
@@ -227,6 +227,7 @@ function solitaireView(el, app) {
     const g = d; d = null; g.list.forEach(c => cards[c].classList.remove('held'));
     if (!g.moved) {
       if (e.type === 'pointercancel') return;
+      if (lit && !K.pairs && lit.from === g.id && g.n <= lit.n) { const l = S.pile(s, lit.from).slice(-lit.n); if (go([lit.from, lit.n, lit.to], l)) return; } // a card the hint lit up goes where the hint said
       if (K.pairs && S.best(s, g.id) !== 'f') { // two taps make a pair
         const c = g.list[0]; if (chosen && S.canMove(s, chosen.id, 1, g.id)) return void go([chosen.id, 1, g.id], [chosen.c, c]);
         app.sfx('tap'); return void choose(chosen?.c === c ? null : g.id, c);
@@ -246,7 +247,7 @@ function solitaireView(el, app) {
   };
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'undo' && past.length && !cur.done) { clearInterval(fin); for (let more = true; more && past.length;) { more = byItself.delete(past.length - 1); s = past.pop(); cur.log.pop(); } clearHint(); layout(); app.sfx('card'); app.save(); }
+    if (a === 'undo' && past.length && !cur.done) { clearInterval(fin); for (let more = true; more && past.length;) { more = byItself.delete(past.length - 1); s = past.pop(); cur.log.pop(); } lit = null; clearHint(); layout(); app.sfx('card'); app.save(); }
     if (a === 'hint' && !cur.done) hint();
     if (a === 'new') newSheet(); if (a === 'over' && past.length && !cur.done) overSheet(); if (a === 'road') roadSheet(); if (a === 'again') { if (app.daily) app.today(); else if (R) { const n = nextStop(way); if (n) goStop(n); else roadSheet(); } else start(false); } if (a === 'finish') finish(); if (a === 'home') app.home();
   };
@@ -254,5 +255,5 @@ function solitaireView(el, app) {
   layout();
   if (cur.done) win(); else if (past.length && K.sure && K.stuck(s)) stuck();
   requestAnimationFrame(() => requestAnimationFrame(() => tbl.classList.add('live')));
-  return { state: () => s, stop() { off(); app.save(); clearInterval(fin); clearTimeout(hintT); timers.forEach(clearTimeout); cancelAnimationFrame(raf); el.onclick = null; } };
+  return { state: () => s, hinted: () => lit, stop() { off(); app.save(); clearInterval(fin); clearTimeout(hintT); timers.forEach(clearTimeout); cancelAnimationFrame(raf); el.onclick = null; } };
 }

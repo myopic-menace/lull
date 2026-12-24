@@ -68,6 +68,18 @@
       const c = clues(pic); if (c.rows.every(r => r.length) && c.cols.every(r => r.length) && [...c.rows, ...c.cols].reduce((n, l) => n + l.length, 0) >= size * (size > 5 ? 4 : 2.8) && solve(c).done) return pic; // several clues to a line, so it takes some thought
     }
   }
-  const api = { clues, line, solve, solved, lineDone, doneClues, hint, reason, make, free };
+  // The squares of a picture that can't be worked out from its clues, as numbers counted row by row.
+  const unsure = pic => solve(clues(pic)).grid.flatMap((r, y) => r.flatMap((v, x) => v ? [] : [y * r.length + x]));
+  // Squares to change so that nothing is unsure: always the one that leaves the fewest. Null when that leads nowhere.
+  function mend(pic) {
+    let now = pic.map(r => [...r]), left = unsure(now.map(r => r.join(''))); const size = pic.length, changed = [];
+    while (left.length) {
+      let best = null; const l = left.length > 40 ? left.filter((_, i) => i % Math.ceil(left.length / 40) === 0) : left;
+      for (const i of l) { const y = (i / size) | 0, x = i % size, was = now[y][x]; now[y][x] = was === '#' ? '.' : '#'; const n = unsure(now.map(r => r.join(''))); now[y][x] = was; if (!best || n.length < best.n.length || n.length === best.n.length && was === '.' && now[best.y][best.x] === '#') best = { x, y, n }; }
+      if (best.n.length >= left.length || changed.length > size) return null; now[best.y][best.x] = now[best.y][best.x] === '#' ? '.' : '#'; changed.push([best.x, best.y]); left = best.n;
+    }
+    return changed;
+  }
+  const api = { unsure, mend, clues, line, solve, solved, lineDone, doneClues, hint, reason, make, free };
   if (typeof module !== 'undefined') module.exports = api; else root.Nonogram = api;
 })(this);

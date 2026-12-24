@@ -65,7 +65,7 @@ function ratSlapView(el, app) {
     if (s.winner < 0) say((me, other) => o.last === 'won' ? `${me === w ? 'You' : other} got the ${why}!${me === w ? ` ${took}${best && G.won + G.lost ? ', your fastest' : ''}` : ''}` : me === w ? 'Nothing there. You lose a card' : `${other} slapped too soon`);
   }
   function over() {
-    const me = s.winner === 0; let cup = false; if (!two && !s.counted) { s.counted = true; if (cat) { const had = catsBeaten(G), c = G.cats[cat] = G.cats[cat] || [0, 0]; c[me ? 0 : 1]++; cup = had < 5 && catsBeaten(G) === 5; } else { G[me ? 'won' : 'lost']++; G.row = me ? G.row + 1 : 0; G.bestRow = Math.max(G.bestRow, G.row); if (me) tell({ beat: 1, row: G.row }); } app.save(); }
+    const me = s.winner === 0; let cup = false; if (!two && !s.counted) { s.counted = true; if (cat) { const had = catsBeaten(G), c = G.cats[cat] = G.cats[cat] || [0, 0]; c[me ? 0 : 1]++; cup = had < 5 && catsBeaten(G) === 5; } else { G[me ? 'won' : 'lost']++; G.row = me ? G.row + 1 : 0; G.bestRow = Math.max(G.bestRow, G.row); } G.streak = me ? G.streak + 1 : 0; if (me) tell({ beat: 1, row: G.streak }); app.save(); }
     app.sfx(me || two ? 'win' : 'hit'); app.buzz(me || two ? 'win' : 'hit');
     later(() => { const d = endBox(el, cup ? 'The cat cup is yours' : 'Game over', cup ? 'You beat all five cats' : cat ? (me ? `You beat ${HIM}. ${catsBeaten(G) < 5 ? `${catsBeaten(G)} of 5 cats beaten` : 'All five are beaten'}` : `${HIM} wins this one`) : two ? `${me ? 'The bottom' : 'The top'} player wins` : me ? `You beat Bolt${G.row > 1 ? `, ${G.row} in a row` : ''}` : 'Bolt wins this one'); if (me || two) perch(d); }, 700);
   }
@@ -82,6 +82,7 @@ function ratSlapView(el, app) {
       level: cat || G.level, levels: kind => kind === 'two' ? [] : kind === 'cats' ? SLAP_CATS.map(([k, t]) => [k, CATS.LOOK[k].name, t + (G.cats[k]?.[0] ? `. Beaten ${G.cats[k][0] > 1 ? G.cats[k][0] + ' times' : 'once'}` : '')]) : [['easy', 'Bolt, relaxed', 'Slow to slap, and misses some'], ['medium', 'Bolt, quick', 'You have to pay attention'], ['hard', 'Bolt, lightning', 'Hardly ever misses'], ['match', 'Bolt, your match', 'Learns how fast you are and keeps up']],
       note: kind => (s.winner < 0 && (s.pile.length || s.hands[0].length !== 26) ? '<p class="rules">This ends the game you’re on.</p>' : '') + (kind !== 'bolt' ? '' : `<p class="rules" ${G.won + G.lost || G.fast ? '' : 'hidden'}>${G.won + G.lost ? `You’ve won ${G.won.toLocaleString()} and lost ${G.lost.toLocaleString()} against Bolt.` : ''}${G.fast ? ` Your fastest slap took ${(G.fast / 1000).toFixed(2)} seconds.` : ''}</p>`),
       more: () => `<h2 class="h2">Slap on these too</h2>${[['ends', 'Top and bottom', 'The new card matches the first one in the pile'], ['ten', 'Tens', 'Two cards that add up to ten'], ['marry', 'Marriage', 'A king and a queen together']].map(([k, t, d]) => switchRow(k, t, d, G.rules[k])).join('')}<p class="rules">These start with the next game.</p>${howRow('slap')}`,
+      first: k => k === 'cats' && !cat && (SLAP_CATS.find(([c]) => !G.cats[c]?.[0]) || [])[0], // the first cat you haven't beaten
       tap(k) { G.rules[k] = !G.rules[k]; app.save(); },
       go: (l, kind) => { G.two = kind === 'two'; G.foe = kind === 'cats' ? l : ''; if (kind === 'bolt') G.level = l; restart(); }
     });

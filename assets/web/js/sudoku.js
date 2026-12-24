@@ -66,9 +66,9 @@ function sudokuView(el, app) {
   function after(i) {
     if (i >= 0) shine(i);
     draw(); app.save();
-    if (!G.done && G.g.every((v, i) => v === G.answer[i])) { G.done = true; const t = app.daily ? app.dailyWon(G.t) : levelWon(S, sudokuKey(G.level, G.kind), G.t, false, G.helped === false); app.save(); draw(); app.sfx('win'); app.buzz('win'); setTimeout(() => { if (el.contains(cells[0])) won(t); }, 1000); }
+    if (!G.done && G.g.every((v, i) => v === G.answer[i])) { G.done = true; const t = app.daily ? app.dailyWon(G.t) : levelWon(S, sudokuKey(G.level, G.kind), G.t, G.helped === true, G.helped === false); app.save(); draw(); app.sfx('win'); app.buzz('win'); setTimeout(() => { if (el.contains(cells[0])) won(t); }, 1000); }
   }
-  const won = t => perch(endBox(el, t, `Solved in ${mmss(G.t)}${unaided(G)}${app.daily ? '' : bestSay(G.t, levelStats(S, sudokuKey(G.level, G.kind)).time)}`, app.daily ? 'Back to today' : 'New puzzle'));
+  const won = t => perch(endBox(el, t, `Solved in ${mmss(G.t)}${unaided(G)}${app.daily ? '' : bestSay(G.t, levelStats(S, sudokuKey(G.level, G.kind)).time, G.helped)}`, app.daily ? 'Back to today' : 'New puzzle'));
   function put(v) {
     const i = G.sel; if (G.puzzle[i] || G.done || (pen && v && G.g[i])) return app.sfx('no'); if (!v && !G.g[i] && !G.notes[i]?.length) return;
     keep(); if (pen && v) { const l = G.notes[i] || []; G.notes[i] = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; } else write(i, G.g[i] === v ? 0 : v);
