@@ -40,7 +40,7 @@ function nonogramView(el, app) {
   function draw() {
     cells.forEach((d, i) => { const y = (i / N) | 0, x = i % N, v = G.g[y][x], k = v === 1 ? 'f' : v === 2 && !G.done ? 'x' : ''; if (d.className !== k) d.className = k; if (G.done) d.style.transitionDelay = (x + y) * 28 + 'ms'; d.style.background = G.done && G.art[y][x] !== '.' ? Pictures.tint(G.art[y][x], G.pal) || '' : ''; });
     c.cols.forEach((k, x) => tell(q('#cc' + x), k, G.g.map(r => r[x]))); c.rows.forEach((k, y) => tell(q('#rc' + y), k, G.g[y]));
-    q('#lf').textContent = Math.max(0, total - G.g.flat().filter(v => v === 1).length); q('#pn').textContent = G.mural ? `Piece ${G.piece + 1}` : G.done && G.name ? G.name : G.name ? `${N} by ${N}` : 'Pattern'; q('#pn').classList.toggle('long', q('#pn').textContent.length > 12);
+    q('#lf').textContent = Math.max(0, total - G.g.flat().filter(v => v === 1).length); q('#pn').textContent = G.mural ? `Piece ${G.piece + 1}` : G.done && G.name ? G.name : G.name ? `${N} by ${N}` : 'Pattern'; q('#pn').classList.toggle('long', q('#pn').textContent.length > 10);
     el.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.t === tool)); q('[data-a=undo]').disabled = !G.past.length || G.done; q('[data-a=hint]').disabled = G.done;
     const [a, b] = el.querySelectorAll('.tools2'); a.hidden = G.done; b.hidden = !G.done; q('.tip').textContent = G.done ? `Solved in ${mmss(G.t)}${G.mural ? (found(G.mural) === 12 ? `. ${G.mural} is finished!` : `, ${found(G.mural)} of 12 pieces found`) : ''}`  : 'Drag to do many at once'; if (!G.done && !Object.keys(S.solved).length && !S.patterns && !Object.keys(S.murals).length) q('.tip').innerHTML = '<button data-how="nono">New to this? How to play</button>'; drawn = true;
   }
