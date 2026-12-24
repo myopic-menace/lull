@@ -136,10 +136,18 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     });
   }
 
+  // A double tap: when the first tap brings something new under your finger, the second one isn't meant for it. So it can't answer a question you haven't read, or play on a board you haven't seen.
+  let fresh = null, eat = false; const changed = () => { const e = window.event; if (e?.isTrusted && e.clientX !== undefined) fresh = { x: e.clientX, y: e.clientY, at: performance.now() }; };
+  for (const k of ['pointerdown', 'pointerup', 'click']) addEventListener(k, e => {
+    if (!e.isTrusted || k === 'click' && !e.detail) return;
+    if (k === 'pointerdown') eat = !!fresh && e.timeStamp - fresh.at < 350 && Math.hypot(e.clientX - fresh.x, e.clientY - fresh.y) < 28;
+    if (eat) { e.stopImmediatePropagation(); if (k === 'click') { e.preventDefault(); eat = false; } }
+  }, true);
+
   // ---- sheets
   function sheet(html, click, { high, up } = {}) { // another sheet starts at its top. The same one, drawn again, stays where it was
-    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; $('sheet').classList.toggle('high', !!high); d.style.paddingTop = high ? Math.max(top, 20) + 24 + 'px' : ''; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; d.style.paddingBottom = (high ? 0 : bottom) + 22 + 'px'; onSheet = click; onUp = up || null; }
-  const closeSheet = () => { $('sheet').hidden = true; dailyOn = 0; onSheet = onUp = null; };
+    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; $('sheet').classList.toggle('high', !!high); d.style.paddingTop = high ? Math.max(top, 20) + 24 + 'px' : ''; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) { d.scrollTop = 0; changed(); } d.style.paddingBottom = (high ? 0 : bottom) + 22 + 'px'; onSheet = click; onUp = up || null; }
+  const closeSheet = () => { if (!$('sheet').hidden) changed(); $('sheet').hidden = true; dailyOn = 0; onSheet = onUp = null; };
   $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else if (e.target.closest('[data-how]')) how(e.target.closest('[data-how]').dataset.how); else onSheet?.(e); };
   function how(k) { // from a sheet it goes back to that sheet as it was, from a game to the game
     const d = $('sheet').firstElementChild, was = !$('sheet').hidden && [d.innerHTML, onSheet, { up: onUp }], y = d.scrollTop, up = was && (() => { sheet(...was); d.scrollTop = y; });
@@ -172,10 +180,10 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     today() { const d = app.daily; goHome(); daily(d || undefined); },
     slot: s => app.daily ? { get cur() { return data.daily.games[app.daily + '-' + where] || null; }, set cur(c) { data.daily.games[app.daily + '-' + where] = c; } } : s, // where a game is kept: your own, or today's
     dailyWon(t) { const l = data.daily[app.daily === dayNumber() ? 'done' : 'late'], d = l[app.daily] = l[app.daily] || {}, all = Object.keys(d).length; d[where] = d[where] ? Math.min(d[where], t) : t || 1; return all === 3 && Object.keys(d).length === 4 ? 'All four done' : 'Puzzle solved'; },
-    did, goalLine, quickLine, save, sfx, buzz, say, sheet, closeSheet, sheetOpen: () => !$('sheet').hidden, home: goHome, guard, guardBoard, redraw: () => show(where) };
+    did, goalLine, quickLine, save, sfx, buzz, say, sheet, closeSheet, sheetOpen: () => !$('sheet').hidden, home: goHome, guard, guardBoard, redraw: () => { changed(); show(where); } };
   function show(g) {
     if (where === 'home') homeAt = $('home').scrollTop;
-    view?.stop(); view = null; if (where !== g) say(''); where = g; guard(0, 0);
+    view?.stop(); view = null; if (where !== g) { say(''); changed(); } where = g; guard(0, 0);
     const box = $('game'); box.hidden = g === 'home'; $('home').hidden = g !== 'home';
     window.LullNative?.play?.(g === 'fly' || g === 'run'); if (g === 'home') dim(); else stir();
     if (g === 'home') { $('around').hidden = true; box.innerHTML = ''; home(); $('home').scrollTop = homeAt; return; } // where you left it
