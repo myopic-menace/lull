@@ -13,6 +13,8 @@ API=36; IMAGE="system-images;android-$API;google_apis;x86_64"
 SDK=$ANDROID_HOME; SM=$SDK/cmdline-tools/latest/bin; export PATH=$SDK/platform-tools:$SDK/emulator:$SM:$PATH
 APP=$(python3 -c 'import json;print(json.load(open("tour.json"))["app"])')
 
+trap '[ $? = 0 ] || { echo "::group::What the emulator said"; tail -n 60 "$OUT/emulator.log"; free -m; pgrep -af qemu | cut -c1-200; echo "::endgroup::"; }' EXIT
+
 echo "::group::Build the robot"
 W=$(mktemp -d); BT=$(ls -d "$SDK"/build-tools/3[4-9]* | sort -V | tail -1); JAR=$(ls "$SDK"/platforms/android-3[4-6]/android.jar | sort -V | tail -1)
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -o "$W/robot.apk"
@@ -44,13 +46,13 @@ adb shell mkdir -p /data/local/tmp/robot; adb push tour.json /data/local/tmp/rob
 echo "::endgroup::"
 
 adb() { # the link to the phone drops now and then: wait for it and ask again
-  local i; for i in 1 2 3; do command adb "$@" && return; [ $? = 255 ] || return 1; echo "Lost the phone during: adb ${*:1:4}" >&2; sleep 5; timeout 90 $SDK/platform-tools/adb wait-for-device || tail -5 "$OUT/emulator.log" >&2; done; return 1
+  local i; for i in 1 2 3; do command adb "$@" && return; echo "The phone did not answer: adb ${*:1:4}" >&2; sleep 5; timeout 90 $SDK/platform-tools/adb wait-for-device || tail -5 "$OUT/emulator.log" >&2; done; return 1
 }
 robot() { # mode
   adb shell am force-stop robot.tapper
   timeout 2700 adb shell am instrument -w -r -e mode "$1" -e part "${PART:-1}" -e parts "${PARTS:-1}" robot.tapper/.Robot | tee "$W/am.log" | sed -un 's/^INSTRUMENTATION_STATUS: say=//p' || true
   adb pull -q /sdcard/Android/data/robot.tapper/files/. "$OUT/" > /dev/null || true
-  [ -f "$OUT/report-$1.json" ] || { tail -30 "$W/am.log" "$OUT/emulator.log"; echo '{"mode":"'"$1"'","visited":[],"problems":[{"kind":"robot","where":"the robot","text":"It stopped without a report","steps":[]}]}' > "$OUT/report-$1.json"; }
+  [ -f "$OUT/report-$1.json" ] || { tail -n 30 "$W/am.log"; echo '{"mode":"'"$1"'","visited":[],"problems":[{"kind":"robot","where":"the robot","text":"It stopped without a report","steps":[]}]}' > "$OUT/report-$1.json"; }
 }
 # An app that needs books, songs or a week of data to have anything to show gets them here.
 seed() { if [ -f "$HERE/seed.sh" ]; then APP=$APP bash "$HERE/seed.sh"; fi; }
