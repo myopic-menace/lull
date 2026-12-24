@@ -4,7 +4,8 @@ const FLY_MEDALS = [[10, '#C98A5B', 'Bronze'], [25, '#C9D3EA', 'Silver'], [50, '
 // One goal at a time, as on the rooftops. After the last, the same ones come back larger.
 const FLY_GOALS = [['gates', 5], ['orbs', 5], ['total', 30], ['bubbles', 1], ['near', 2], ['gates', 12], ['orbs', 10], ['total', 80], ['near', 5], ['gates', 20], ['bubbles', 3], ['orbs', 20], ['total', 200], ['gates', 30], ['near', 10]];
 const flyGoal = i => { const [k, n] = FLY_GOALS[i % FLY_GOALS.length]; return [k, Math.round(n * (1 + ((i / FLY_GOALS.length) | 0) * .5))]; };
-const flyWords = (i, sum, kind) => { const [k, n] = flyGoal(i), thing = { firefly: 'sparks', plane: 'stars', sub: 'pearls' }[kind]; return { gates: `Pass ${n} gates in one flight`, orbs: `Catch ${n} ${thing} in one flight`, total: `Pass ${n} gates all together${sum ? `, ${sum} so far` : ''}`, bubbles: n > 1 ? `Get ${n} bubbles in one flight` : 'Get a bubble', near: `Squeeze past the edge of ${n} gates in one flight` }[k]; };
+const flyWords = (i, sum, kind) => flySay(...flyGoal(i), kind, sum);
+const flySay = (k, n, kind, sum) => { const thing = { firefly: 'sparks', plane: 'stars', sub: 'pearls' }[kind]; return { gates: `Pass ${n} gates in one flight`, orbs: `Catch ${n} ${thing} in one flight`, total: `Pass ${n} gates all together${sum ? `, ${sum} so far` : ''}`, bubbles: n > 1 ? `Get ${n} bubbles in one flight` : 'Get a bubble', near: `Squeeze past the edge of ${n} gates in one flight` }[k]; };
 function flyerView(el, app) {
   const save = app.data.fly;
   el.innerHTML = `<canvas class="full"></canvas><div class="gtop"><button data-a="home" aria-label="All games"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="gs">0</b><span class="coin" id="gx">0</span></div>
@@ -88,8 +89,8 @@ function flyerView(el, app) {
   const q = s => el.querySelector(s);
   const gap = () => Math.max(178, 232 - score * 1.6);
   // Each world has something of its own once you get going. Deep Down: currents that lift you or pull you down. Paper Plane: a tailwind that hurries you along. Lantern Night: gates that slowly open and close.
-  const goalText = () => { q('#go').textContent = 'Goal: ' + flyWords(save.goal, save.tally, kind); };
-  function goals() { const [k, n] = flyGoal(save.goal); if ({ gates: score, orbs: got, total: save.tally, bubbles: blown, near }[k] < n) return; save.goal++; save.tally = 0; app.save(); app.sfx('win'); app.buzz('tap'); pop = { s: 'Goal done', t: 1.4 }; }
+  const goalText = () => { q('#go').innerHTML = 'Goal: ' + flyWords(save.goal, save.tally, kind) + app.quickLine('fly'); };
+  function goals() { const quick = app.did('fly', { gates: score, orbs: got, bubbles: blown, near }); if (quick) app.say(quick); const [k, n] = flyGoal(save.goal); if ({ gates: score, orbs: got, total: save.tally, bubbles: blown, near }[k] < n) return; save.goal++; save.tally = 0; app.save(); app.sfx('win'); app.buzz('tap'); pop = { s: 'Goal done', t: 1.4 }; }
   const medals = () => { q('#gd').innerHTML = FLY_MEDALS.map(([n, c, name]) => `<span class="${best >= n ? 'on' : ''}" style="--m:${c}" aria-label="${name}, ${n}${best >= n ? ', yours' : ''}"><i></i>${n}</span>`).join(''); };
   function reset() { made = near = blown = gust = 0; winds = []; pop = null; mark = mode === 'play' && best > 4 ? best + 1 : 0; orbs = []; got = 0; bubble = false; safe = 0; q('#gx').textContent = 0; y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
   function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(H - 225, last.y + (Math.random() - .5) * 380)) : 420; // Further on, some gates drift up and down.

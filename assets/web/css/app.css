@@ -37,7 +37,7 @@ div.line button.line{flex:1}div.line b{overflow:hidden;text-overflow:ellipsis;wh
 #sheet.high{place-items:start center}#sheet.high>div{border-radius:0 0 22px 22px}#sheet form{display:flex;flex-direction:column;gap:16px}
 .name{font:500 19px/1.2 Jost,system-ui,sans-serif;color:var(--tx);width:100%;height:56px;padding:0 18px;border:0;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13);user-select:text;-webkit-user-select:text}.name::placeholder{color:var(--t2)}.name:focus{outline:2px solid #B4C0FF;outline-offset:0}
 .ver{font-size:14px;color:var(--t2);text-align:center}
-#say{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);width:max-content;max-width:88%;background:#F4F6FA;color:#0B0D12;border-radius:999px;padding:11px 20px;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}#say.on{opacity:1}
+#say{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);width:max-content;max-width:88%;text-align:center;background:#F4F6FA;color:#0B0D12;border-radius:999px;padding:11px 20px;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}#say.on{opacity:1}
 /* games: 412 wide, scaled to the screen by app.js */
 .game{position:fixed;top:0;width:412px;transform-origin:0 0;overflow:hidden;touch-action:none;animation:enter .22s}#home{animation:enter .22s}@keyframes enter{from{opacity:0}}
 /* On an unfolded phone the game stays in the middle, and its background goes on to both sides. */

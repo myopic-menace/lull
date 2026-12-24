@@ -14,7 +14,7 @@ function ratSlapView(el, app) {
   const side = w => `<div class="slapside s${w}" style="${w ? 'top' : 'bottom'}:${w ? t0 : b0}px">${deck(w)}<button class="slapbtn" data-s="${w}">Slap</button></div><p class="call c${w}" id="c${w}" style="top:${w ? A + 4 : B - 30}px"></p>`;
   el.innerHTML = `<div class="felt" style="background:radial-gradient(110% 60% at 50% 48%,#7A2A3E,#2B0F20)"></div>
     <button class="corner" data-a="home" aria-label="All games" style="top:${two ? mid - 23 : t0}px">${ico('back')}</button><button class="corner r" data-a="new" aria-label="New game" style="top:${two ? mid - 23 : t0}px">${ico('more')}</button>
-    ${two ? side(1) + side(0) : `<div class="foe" style="top:${t0}px">${BOLT}<p>Bolt</p></div><div class="foedeck" style="top:${t0 + 38}px">${cardBack()}<b id="n1"></b></div><div class="mine" style="bottom:${b0}px">${deck(0)}<p>Tap your cards to play one.<br>Tap the pile to slap.</p></div><p class="call" id="c0" style="top:${B + 2}px"></p>`}
+    ${two ? side(1) + side(0) : `<div class="foe" style="top:${t0}px">${BOLT}<p>Bolt</p></div><div class="foedeck" style="top:${t0 + 38}px">${cardBack()}<b id="n1"></b></div><div class="mine" style="bottom:${b0}px">${deck(0)}<p id="go"></p></div><p class="call" id="c0" style="top:${B + 2}px"></p>`}
     <button class="pile" ${two ? 'disabled' : 'data-s="0"'} aria-label="Slap the pile" style="top:${mid - 125}px;transform:scale(${k})"></button><div class="hand" hidden style="top:${mid - 100}px"></div>`;
   const q = x => el.querySelector(x);
   // The line of words, as player w reads it.
@@ -31,6 +31,7 @@ function ratSlapView(el, app) {
     const show = s.pile.slice(s.burnt).slice(-6), from = s.pile.length - show.length;
     q('.pile').innerHTML = show.length ? show.map((c, i) => { const r = (from + i) * 47 % 23 - 11; return `<div class="pc ${i === show.length - 1 ? 'top' : ''}" style="--r:${r}deg;--x:${((from + i) * 31 % 17) - 8 + i * 5 - 12}px;--y:${(from + i) * 13 % 11 - 5}px;--from:${s.lastBy === 1 ? -160 : 160}px">${cardFace(c)}</div>`; }).join('') : '<div class="hole"></div>';
     el.querySelectorAll('[data-d]').forEach(d => d.classList.toggle('on', RatSlap.canPlay(s, +d.dataset.d)));
+    if (!two) q('#go').innerHTML = (G.won + G.lost ? app.goalLine('slap') : 'Tap your cards to play one.<br>Tap the pile to slap.') + app.quickLine('slap');
     q('#c0').textContent = words(0); if (two) q('#c1').textContent = words(1);
   }
   const say = f => { note = f; draw(); later(() => { if (note === f) { note = null; draw(); } }, 1200); };
@@ -38,20 +39,22 @@ function ratSlapView(el, app) {
     G.cur = s; const id = ++turnNo; draw(); app.save(); if (s.winner >= 0) return over();
     const can = RatSlap.slappable(s); since = can ? performance.now() : 0;
     if (can && !two) { const t = RatSlap.reaction(G.level, Math.random, G.pace); if (t) foe(() => slap(1), t * 1000, id); }
-    if (s.due >= 0) foe(() => { s = RatSlap.collect(s); app.sfx('flip'); changed(); }, can ? 1900 : 1100, id);
+    if (s.due >= 0) foe(() => { if (!two && s.due === 0) tell({ face: 1 }); s = RatSlap.collect(s); app.sfx('flip'); changed(); }, can ? 1900 : 1100, id);
     else if (!two && s.turn === 1) foe(() => { if (RatSlap.canPlay(s, 1)) play(1); }, can ? 1700 : 720, id);
     if (!can && !two && s.pile.length > 1 && s.hands[1].length > 3 && Math.random() < { easy: .05, medium: .025, match: .02, hard: .008 }[G.level]) foe(() => slap(1), 420, id); // now and then Bolt gets carried away
   }
+  const tell = got => { const t = app.did('slap', got); if (t) app.say(t); };
   function play(w) { s = RatSlap.play(s, w); s.lastBy = w; note = null; app.sfx('card'); changed(); }
   function slap(w) {
     const why = RatSlap.slappable(s), ms = performance.now() - since, o = RatSlap.slap(s, w); if (!o) return;
     const best = o.last === 'won' && !two && w === 0 && (!G.fast || ms < G.fast), took = `${(ms / 1000).toFixed(2)} seconds`; if (best) G.fast = Math.round(ms); if (!two && why) G.pace = RatSlap.learn(G.pace, w === 0, ms);
+    if (o.last === 'won' && !two && w === 0) tell({ slaps: 1, [why]: 1, big: s.pile.length, quick: ms < 800 ? 1 : 0 });
     s = o; const h = q('.hand'); h.hidden = false; h.className = 'hand w' + w; h.innerHTML = SLAP_HAND; void h.offsetWidth; h.classList.add('go'); later(() => { h.hidden = true; }, 420);
     app.sfx('slap'); app.buzz(o.last === 'won' ? 'tap' : 'hit'); changed();
     if (s.winner < 0) say((me, other) => o.last === 'won' ? `${me === w ? 'You' : other} got the ${why}!${me === w ? ` ${took}${best && G.won + G.lost ? ', your fastest' : ''}` : ''}` : me === w ? 'Nothing there. You lose a card' : `${other} slapped too soon`);
   }
   function over() {
-    const me = s.winner === 0; if (!two && !s.counted) { s.counted = true; G[me ? 'won' : 'lost']++; G.row = me ? G.row + 1 : 0; G.bestRow = Math.max(G.bestRow, G.row); app.save(); }
+    const me = s.winner === 0; if (!two && !s.counted) { s.counted = true; G[me ? 'won' : 'lost']++; G.row = me ? G.row + 1 : 0; G.bestRow = Math.max(G.bestRow, G.row); if (me) tell({ beat: 1, row: G.row }); app.save(); }
     app.sfx(me || two ? 'win' : 'hit'); app.buzz(me || two ? 'win' : 'hit');
     later(() => { const d = endBox(el, 'Game over', two ? `${me ? 'The bottom' : 'The top'} player wins` : me ? `You beat Bolt${G.row > 1 ? `, ${G.row} in a row` : ''}` : 'Bolt wins this one'); if (me || two) perch(d); }, 700);
   }

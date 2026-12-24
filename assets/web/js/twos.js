@@ -7,7 +7,7 @@ function twosView(el, app) {
   const r = Math.random, GAP = 9, CELL = (389 - GAP * (N + 1)) / N;
   if (!G.cur) { G.cur = Twos.start(r, N); G.past = []; }
   const y = barTop(app) + 54, top = y + Math.max(8, (footTop(app) - y - 389 - 40) * .42);
-  el.innerHTML = `${topBar(app, [['sc', '', 'Score'], ['bs', '', 'Best'], ['tp', '', 'Top tile']])}<div class="tb" style="top:${top}px;--c:${CELL}px">${[...Array(N * N)].map((_, i) => `<i style="left:${GAP + (i % N) * (CELL + GAP)}px;top:${GAP + ((i / N) | 0) * (CELL + GAP)}px"></i>`).join('')}<div id="tt"></div><span id="cat"></span></div><p class="tip" style="top:${top + 407}px">Swipe to slide the tiles</p>${footBar(app, [['new', 'new', 'New'], ['size', 'grid', 'Board'], ['undo', 'undo', 'Undo']])}`;
+  el.innerHTML = `${topBar(app, [['sc', '', 'Score'], ['bs', '', 'Best'], ['tp', '', 'Top tile']])}<div class="tb" style="top:${top}px;--c:${CELL}px">${[...Array(N * N)].map((_, i) => `<i style="left:${GAP + (i % N) * (CELL + GAP)}px;top:${GAP + ((i / N) | 0) * (CELL + GAP)}px"></i>`).join('')}<div id="tt"></div><span id="cat"></span></div><p class="tip" style="top:${top + 407}px"></p>${footBar(app, [['new', 'new', 'New'], ['size', 'grid', 'Board'], ['undo', 'undo', 'Undo']])}`;
   const q = x => el.querySelector(x), box = q('#tt'), dom = {};
   const pos = at => `translate(${GAP + (at % N) * (CELL + GAP)}px,${GAP + ((at / N) | 0) * (CELL + GAP)}px)`;
   function tile(t, cls) { const d = document.createElement('div'), [bg, fg] = TWOS_COL[t.v] || TWOS_COL[16384]; d.className = 'tl ' + cls; d.dataset.v = t.v; d.style.transform = pos(t.at); d.innerHTML = `<b style="background:${bg};color:${fg};font-size:${(([40, 40, 36, 30, 25][String(t.v).length - 1] || 22) * CELL / 86).toFixed(1)}px">${t.v}</b>`; box.append(d); return d; }
@@ -24,14 +24,18 @@ function twosView(el, app) {
     Object.values(old).forEach(d => d.remove());
     G.best = Math.max(G.best, G.cur.score); G.top = Math.max(G.top || 0, Twos.top(G.cur)); S.top = Math.max(S.top, G.top); q('#sc').textContent = G.cur.score.toLocaleString(); q('#bs').textContent = G.best.toLocaleString(); q('#tp').textContent = Twos.top(G.cur); q('[data-a=undo]').disabled = !G.past.length;
     const high = Twos.top(G.cur) >= (N === 3 ? 128 : 512); if (high && top - barTop(app) > 96 && !q('#cat').firstChild) q('#cat').innerHTML = CATS.svg(CATS.ofDay(dayNumber()), 'perch'); else if (!high) q('#cat').innerHTML = ''; // one moves in when you get far
+    q('.tip').innerHTML = (S.top < 32 ? 'Swipe to slide the tiles' : app.goalLine('twos')) + app.quickLine('twos');
     if (Twos.stuck(G.cur)) endBox(el, 'No moves left', `${G.cur.score.toLocaleString()} points${G.beat && G.cur.score > G.beat ? ', your best yet' : ''}. Highest tile ${Twos.top(G.cur).toLocaleString()}`); else q('.winbox')?.remove();
   }
   const keep = () => { G.past.push(G.cur); if (G.past.length > 20) G.past.shift(); };
   function go(d) {
     const o = Twos.slide(G.cur, d); if (!o) return;
-    const was = Twos.top(G.cur), gone = o.gone, old = Object.fromEntries(G.cur.tiles.map(t => [t.id, t.v])), made = Math.max(...o.tiles.map(t => old[t.id] && old[t.id] !== t.v ? t.v : 0)); delete o.gone; keep(); G.cur = Twos.add(o, r); draw(gone); app.save();
-    app.sfx(gone.length ? 'merge' : 'slip', made ? Math.min(12, Math.log2(made) - 2) : 0); if (Twos.stuck(G.cur)) { S.games++; app.save(); app.sfx('hit'); app.buzz('hit'); }
+    const was = Twos.top(G.cur), gone = o.gone, old = Object.fromEntries(G.cur.tiles.map(t => [t.id, t.v])), made = Math.max(...o.tiles.map(t => old[t.id] && old[t.id] !== t.v ? t.v : 0)); had = Math.max(GOAL, G.top || 0), got = { join: gone.length, points: o.score - G.cur.score }; delete o.gone; keep(); G.cur = Twos.add(o, r);
+    for (const t of o.tiles) if (old[t.id] && old[t.id] !== t.v) got['t' + t.v] = (got['t' + t.v] || 0) + 1; const goal = app.did('twos', got); draw(gone); app.save();
+    app.sfx(gone.length ? 'merge' : 'slip', made ? Math.min(12, Math.log2(made) - 2) : 0); if (Twos.stuck(G.cur)) { if (!G.counted) { G.counted = true; S.games++; } app.save(); app.sfx('hit'); app.buzz('hit'); }
     else if (was < GOAL && Twos.top(G.cur) >= GOAL) { app.sfx('win'); app.buzz('win'); app.say(`You made ${GOAL}! Keep going`); }
+    else if (Twos.top(G.cur) > had) { app.sfx('win'); app.buzz('win'); app.say(`Your first ${Twos.top(G.cur)}!`); }
+    else if (goal) app.say(goal);
   }
   let s = null;
   el.onpointerdown = e => { if (!e.target.closest('button')) s = [e.clientX, e.clientY]; };
@@ -39,7 +43,7 @@ function twosView(el, app) {
   el.onpointerup = el.onpointercancel = () => { s = null; };
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'new' || a === 'again') { if (a === 'new' && G.cur.score > 200 && !Twos.stuck(G.cur)) app.say('Undo brings the old game back'); G.beat = G.best; keep(); G.cur = Twos.start(r, N); draw(); app.sfx('slip'); app.save(); }
+    if (a === 'new' || a === 'again') { if (a === 'new' && G.cur.score > 200 && !Twos.stuck(G.cur)) app.say('Undo brings the old game back'); G.beat = G.best; G.counted = false; keep(); G.cur = Twos.start(r, N); draw(); app.sfx('slip'); app.save(); }
     if (a === 'undo' && G.past.length) { G.cur = G.past.pop(); draw(); app.sfx('slip'); app.save(); }
     if (a === 'size') app.sheet(`<h2 class="h2">Board</h2><div role="radiogroup">${TWOS_SIZES.map(([n, t, goal]) => { const best = n === 4 ? S.best : S.boards[n]?.best; return `<button class="line" role="radio" data-z="${n}" aria-checked="${n === N}"><span><b>${t}</b><small>${n} by ${n}, try for ${goal}. ${best ? `Best ${best.toLocaleString()}` : 'Not played yet'}</small></span><i class="dot"></i></button>`; }).join('')}</div><p class="rules">Each board keeps its own game, so you can come back to it.</p>${howRow('twos')}`, v => {
       const z = +v.target.closest('[data-z]')?.dataset.z; if (!z) return; app.sfx('tap'); app.closeSheet(); if (z !== N) { app.save(); S.size = z; app.redraw(); }
