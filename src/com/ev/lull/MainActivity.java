@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -46,6 +48,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().setDecorFitsSystemWindows(false);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC); // the volume keys mean the game, also while it is quiet
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#04091A"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -174,6 +177,17 @@ public class MainActivity extends Activity {
                     if (c == null) return;
                     c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                     if (on) c.hide(WindowInsets.Type.systemBars()); else c.show(WindowInsets.Type.systemBars());
+                }
+            });
+        }
+
+        /** Keeps the screen on while a game is being thought over. The page says when that ends. */
+        @JavascriptInterface
+        public void awake(final boolean on) {
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 }
             });
         }

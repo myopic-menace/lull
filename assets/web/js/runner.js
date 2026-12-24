@@ -3,7 +3,7 @@ const RUNNERS = { fox: 'Fox', robot: 'Robot' };
 // One goal at a time. After the last, the same ones come back larger.
 const RUN_GOALS = [['gems', 15], ['metres', 200], ['jumps', 10], ['gems', 40], ['slides', 8], ['metres', 500], ['gaps', 3], ['powers', 2], ['gems', 80], ['metres', 1000], ['jumps', 30], ['gaps', 8], ['slides', 25], ['gems', 150], ['metres', 1800], ['powers', 6], ['roofs', 3], ['roofs', 8]];
 const runGoal = i => { const [k, n] = RUN_GOALS[i % RUN_GOALS.length]; return [k, Math.round(n * (1 + ((i / RUN_GOALS.length) | 0) * .5))]; };
-const goalWords = i => { const [k, n] = runGoal(i); return { gems: `Pick up ${n} gems in one run`, metres: `Run ${n.toLocaleString()} metres`, jumps: `Jump ${n} times in one run`, slides: `Slide ${n} times in one run`, gaps: `Clear ${n} gaps in one run`, powers: `Pick up ${n} magnets or shields in one run`, roofs: `Run along ${n} raised roofs in one run` }[k]; };
+const goalWords = i => { const [k, n] = runGoal(i); return { gems: `Pick up ${n} gems in one run`, metres: `Run ${n.toLocaleString()} meters`, jumps: `Jump ${n} times in one run`, slides: `Slide ${n} times in one run`, gaps: `Clear ${n} gaps in one run`, powers: `Pick up ${n} magnets or shields in one run`, roofs: `Run along ${n} raised roofs in one run` }[k]; };
 let runGL; // one WebGL context, kept between visits
 function runnerView(el, app) {
   const save = app.data.run, H = app.h, NAME = 'Rooftop Dash';

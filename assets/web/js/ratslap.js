@@ -65,8 +65,8 @@ function ratSlapView(el, app) {
     const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'again') restart();
     if (a === 'new') levelSheet(app, {
       level: two ? 'two' : G.level, levels: [['easy', 'Bolt, relaxed', 'Slow to slap, and misses some'], ['medium', 'Bolt, quick', 'You have to pay attention'], ['hard', 'Bolt, lightning', 'Hardly ever misses'], ['match', 'Bolt, your match', 'Learns how fast you are and keeps up'], ['two', 'Two players', 'Sit at the two ends of the phone']],
-      note: `<p class="rules"><b>Slap</b> when two cards match, or match with one card between them. Slap wrong and you lose a card.</p><p class="rules"><b>Jack, queen, king, ace:</b> the other player gets 1, 2, 3 or 4 chances to play one too, or you take the pile.</p><p class="rules">Take every card to win.${G.won + G.lost ? ` You’ve won ${G.won} and lost ${G.lost} against Bolt.` : ''}${G.fast ? ` Your fastest slap took ${(G.fast / 1000).toFixed(2)} seconds.` : ''}</p>`,
-      more: () => `<h2 class="h2">Slap on these too</h2>${[['ends', 'Top and bottom', 'The new card matches the first one in the pile'], ['ten', 'Tens', 'Two cards that add up to ten'], ['marry', 'Marriage', 'A king and a queen together']].map(([k, t, d]) => switchRow(k, t, d, G.rules[k])).join('')}<p class="rules">These start with the next game.</p>`,
+      note: `<p class="rules" ${G.won + G.lost || G.fast ? '' : 'hidden'}>${G.won + G.lost ? `You’ve won ${G.won} and lost ${G.lost} against Bolt.` : ''}${G.fast ? ` Your fastest slap took ${(G.fast / 1000).toFixed(2)} seconds.` : ''}</p>`,
+      more: () => `<h2 class="h2">Slap on these too</h2>${[['ends', 'Top and bottom', 'The new card matches the first one in the pile'], ['ten', 'Tens', 'Two cards that add up to ten'], ['marry', 'Marriage', 'A king and a queen together']].map(([k, t, d]) => switchRow(k, t, d, G.rules[k])).join('')}<p class="rules">These start with the next game.</p>${howRow('slap')}`,
       tap(k) { G.rules[k] = !G.rules[k]; app.save(); },
       go: l => { G.two = l === 'two'; if (l !== 'two') G.level = l; restart(); }
     });

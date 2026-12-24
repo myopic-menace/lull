@@ -1,6 +1,6 @@
 // The Solitaire table, for every kind in solitaire-kinds.js. A game is saved as its deal and the list of moves, and replayed when it opens.
 const SOL_RULES = {
-  freecell: 'Every card is face up. Build down in alternating colours, and park up to four cards in the free cells at the top left. Every deal can be won.',
+  freecell: 'Every card is face up. Build down in alternating colors, and park up to four cards in the free cells at the top left. Every deal can be won.',
   tripeaks: 'Clear the three peaks. Tap a free card that is one higher or lower than the open card at the bottom. An ace goes with a king. Longer streaks without the deck score more. Every deal can be won.',
   pyramid: 'Clear the pyramid. Tap two free cards that add up to 13: queen and ace, jack and 2, 10 and 3, and so on. A king goes alone. You can go through the deck three times. Every deal can be won.',
   yukon: 'Like Klondike without a deck. Any open card can move with everything on top of it, even when those aren’t in order. Every deal can be won.',
@@ -59,9 +59,11 @@ function solitaireView(el, app) {
     layout();
     moved.forEach((c, i) => { cards[c].style.zIndex = 200 + i; later(() => { cards[c].style.zIndex = at[c].z; }, 260); });
     app.sfx(done ? 'clear' : !m || turned ? 'flip' : 'card'); if (done) app.buzz('tap'); app.save();
-    if (S.won(o)) win(); else if (K.stuck(o)) app.say(K.stuckSay || 'Nothing obvious left to play');
+    if (S.won(o)) win(); else if (K.stuck(o)) stuck();
     return true;
   }
+  // Where nothing at all can move, a card stays until you undo or look away. Klondike and Spider can't be so sure, so they only mention it.
+  function stuck() { if (!K.sure) return app.say('Nothing obvious left to play'); hintCard(el, app, 'No moves left. Undo and try another way, or tap New for new cards.', 'Undo', () => q('[data-a=undo]').click()); }
   function deck() { if (cur.done) return; if (!go(0)) { app.sfx('no'); if (K.noStock) app.say(K.noStock(s)); } }
 
   let hintT;
@@ -98,7 +100,7 @@ function solitaireView(el, app) {
       app.save(); app.sfx('win'); app.buzz('win');
     }
     q('[data-a=undo]').disabled = true; if (app.daily) q('[data-a=over]').disabled = true; q('.finish').hidden = true;
-    const show = () => endBox(el, note || 'You won', `${K.points ? s.score.toLocaleString() + ' points' : s.moves + ' moves'} in ${mmss(cur.t)}`, app.daily ? 'Back to today' : 'Play again');
+    const show = () => endBox(el, note || 'You won', `${K.points ? s.score.toLocaleString() + ' points' : s.moves + ' moves'} in ${mmss(cur.t)}${app.daily ? '' : bestSay(cur.t, stats(K.statKey(cur)).time)}`, app.daily ? 'Back to today' : 'Play again');
     if (!first) { cards.forEach(d => { d.style.visibility = 'hidden'; }); return show(); }
     if (FINE) return later(show, 400);
     later(() => toss(show), 420);
@@ -142,7 +144,7 @@ function solitaireView(el, app) {
         ${on === 'klondike' ? row('draw', 'Draw three', 'Turn three cards at a time', opts.draw === 3) + row('fair', 'Winnable deals only', 'Every deal has at least one way to win', opts.fair) + (opts.fair ? seg('hard', [['0', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']], String(opts.hard)) : '')
           : SOL_RULES[on] ? `<p class="rules">${SOL_RULES[on]}</p>`
           : seg('suits', [['1', 'One suit'], ['2', 'Two suits'], ['4', 'Four suits']], String(opts.suits)) + '<p class="rules">Build down from king to ace. A finished run of one suit leaves the table, and eight runs win. Tap the deck for a new row. ' + (spiderSure(opts.suits) ? 'Every deal can be won.' : 'Four suits is the hardest of all, and not every deal can be won.') + '</p>'}
-        ${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Deal new cards</button>' : '<button class="pill wide" data-n="new">Deal new cards</button>'}${on === kind && cur.log.length ? '<button class="pill plain wide" data-n="same">Start this deal again</button>' : ''}`, e => {
+        ${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Deal new cards</button>' : '<button class="pill wide" data-n="new">Deal new cards</button>'}${on === kind && cur.log.length ? '<button class="pill plain wide" data-n="same">Start this deal again</button>' : ''}${howRow(on)}`, e => {
         const hit = n => e.target.closest(`[data-${n}]`)?.dataset[n], o = hit('o'), n = hit('n'), k = hit('kind'), su = hit('suits'), hard = hit('hard'); if (hard) { opts.hard = +hard; app.save(); app.sfx('tap'); draw(); }
         if (k) { on = k; app.sfx('tap'); draw(); } if (su) { opts.suits = +su; app.save(); app.sfx('tap'); draw(); }
         if (o) { if (o === 'fair') opts.fair = !opts.fair; else opts.draw = opts.draw === 3 ? 1 : 3; app.save(); app.sfx('tap'); draw(); }
@@ -207,7 +209,7 @@ function solitaireView(el, app) {
   };
   const off = clockFor(el, app, () => cur, () => cur.log.length && !cur.done);
   layout();
-  if (cur.done) win();
+  if (cur.done) win(); else if (past.length && K.sure && K.stuck(s)) stuck();
   requestAnimationFrame(() => requestAnimationFrame(() => tbl.classList.add('live')));
   return { state: () => s, stop() { off(); app.save(); clearInterval(fin); clearTimeout(hintT); timers.forEach(clearTimeout); cancelAnimationFrame(raf); el.onclick = null; } };
 }

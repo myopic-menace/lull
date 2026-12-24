@@ -49,7 +49,7 @@ function sudokuView(el, app) {
     const v = lock || G.g[G.sel], bad = new Set(R.clashes(G.g)), near = new Set(R.PEERS[G.sel]);
     cells.forEach((c, i) => {
       const n = G.g[i]; c.className = [G.puzzle[i] ? 'given' : '', first.has(i) ? 'first' : '', G.kind === 'diagonal' && (i % 10 === 0 || (i % 8 === 0 && i && i < 80)) ? 'diag' : '', i === G.sel ? 'sel' : v && n === v ? 'same' : near.has(i) ? 'near' : '', bad.has(i) || (S.check && n && n !== G.answer[i]) ? 'bad' : '', why?.set.has(i) ? 'show' : '', why?.i === i ? 'glowc' : ''].join(' ');
-      c.innerHTML = n || (G.notes[i]?.length ? `<i>${NINE.map(k => `<u>${G.notes[i].includes(k) ? k : ''}</u>`).join('')}</i>` : '');
+      c.innerHTML = n || (G.notes[i]?.length ? `<i>${NINE.map(k => `<u${k === v ? ' class="hot"' : ''}>${G.notes[i].includes(k) ? k : ''}</u>`).join('')}</i>` : '');
     });
     q('#lf').textContent = G.g.filter(x => !x).length;
     el.querySelectorAll('[data-v]').forEach(b => { const k = 9 - G.g.filter(x => x === +b.dataset.v).length; b.disabled = k < 1 || G.done; if (k < 1 && lock === +b.dataset.v) lock = 0; b.classList.toggle('lock', +b.dataset.v === lock); b.querySelector('small').textContent = k > 0 ? k : ''; });
@@ -68,7 +68,7 @@ function sudokuView(el, app) {
     draw(); app.save();
     if (!G.done && G.g.every((v, i) => v === G.answer[i])) { G.done = true; const t = app.daily ? app.dailyWon(G.t) : levelWon(S, sudokuKey(G.level, G.kind), G.t); app.save(); draw(); app.sfx('win'); app.buzz('win'); setTimeout(() => { if (el.contains(cells[0])) won(t); }, 1000); }
   }
-  const won = t => endBox(el, t, `Solved in ${mmss(G.t)}`, app.daily ? 'Back to today' : 'New puzzle');
+  const won = t => endBox(el, t, `Solved in ${mmss(G.t)}${app.daily ? '' : bestSay(G.t, levelStats(S, sudokuKey(G.level, G.kind)).time)}`, app.daily ? 'Back to today' : 'New puzzle');
   function put(v) {
     const i = G.sel; if (G.puzzle[i] || G.done || (pen && v && G.g[i])) return app.sfx('no'); if (!v && !G.g[i] && !G.notes[i]?.length) return;
     keep(); if (pen && v) { const l = G.notes[i] || []; G.notes[i] = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; } else write(i, G.g[i] === v ? 0 : v);
@@ -76,7 +76,8 @@ function sudokuView(el, app) {
   }
   function hint() {
     if (G.done) return;
-    const wrong = G.g.findIndex((x, i) => x && x !== G.answer[i]); if (wrong >= 0) { G.sel = wrong; draw(); app.sfx('no'); return app.say('This number is wrong'); }
+    const wrong = G.g.findIndex((x, i) => x && x !== G.answer[i]); if (wrong >= 0) { G.sel = wrong; lock = 0; why = { i: wrong, set: new Set() }; draw(); app.sfx('no');
+      return hintCard(el, app, 'This number is wrong.', 'Clear it', () => { keep(); G.g[wrong] = 0; app.sfx('mark'); after(-1); }, () => { why = null; draw(); }); }
     const x = R.explain(G.g), i = x ? x.i : G.g[G.sel] ? G.g.indexOf(0) : G.sel, v = x ? x.v : G.answer[i];
     const texts = x ? sudokuWhy(x) : ['This one needs a guess.'], n = texts.length; lock = 0;
     (function show(k) { // one card for each step of the thinking
@@ -96,8 +97,8 @@ function sudokuView(el, app) {
     if (a === 'pen') { pen = !pen; app.sfx('tap'); draw(); } if (a === 'wipe') put(0); if (a === 'hint') hint();
     if (a === 'undo' && G.past.length && !G.done) { const [g, n] = G.past.pop(); G.g = g; G.notes = JSON.parse(n); app.sfx('mark'); draw(); app.save(); }
     if (a === 'new') levelSheet(app, {
-      kinds: SUDOKU_KINDS, kind: S.kind, levels: k => k === 'sums' ? SUDOKU_LEVELS.map(([l, t]) => [l, t, SUMS_PRINT[l]]) : SUDOKU_LEVELS, level: S.level, nums: (l, k) => levelNums(S)(sudokuKey(l, k)), go: start,
-      more: () => `<h2 class="h2">This puzzle</h2>${switchRow('check', 'Show mistakes', 'A wrong number turns pink at once', S.check)}${G.done ? '' : `<button class="line" data-o="notes"><span><b>Write every note</b><small>Fills in all that is still possible</small></span>${ico('wand')}</button>`}<p class="rules">Hold a number to keep it, then tap every square it goes in.</p>`,
+      kinds: SUDOKU_KINDS, kind: S.kind, levels: k => k === 'sums' ? SUDOKU_LEVELS.map(([l, t]) => [l, t, SUMS_PRINT[l]]) : SUDOKU_LEVELS, level: S.level, nums: (l, k) => levelNums(S)(sudokuKey(l, k)), go: start, note: G.past.length && !G.done ? '<p class="rules">This ends the puzzle you’re on.</p>' : '',
+      more: () => `<h2 class="h2">This puzzle</h2>${switchRow('check', 'Show mistakes', 'A wrong number turns pink at once', S.check)}${G.done ? '' : `<button class="line" data-o="notes"><span><b>Write every note</b><small>Fills in all that is still possible</small></span>${ico('wand')}</button>`}${howRow('sudoku')}`,
       tap(o) { if (o === 'check') { S.check = !S.check; app.save(); draw(); } else { app.closeSheet(); allNotes(); return false; } }
     }); if (a === 'again') { if (app.daily) app.today(); else start(G.level, G.kind); }
     if (a === 'home') app.home();

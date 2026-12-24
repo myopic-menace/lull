@@ -9,7 +9,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
       sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {} },
       twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, dig: 0, rush: 0, games: 0, lines: 0 },
       slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, pace: 900, rules: {} },
-      nono: { cur: null, size: 10, solved: {}, murals: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
+      nono: { cur: null, size: 10, kept: {}, solved: {}, murals: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
     try { // take what was saved, keep the shape above
       const o = JSON.parse(localStorage.getItem(key)) || {};
       for (const k of ['sound', 'buzz']) if (typeof o[k] === 'boolean') data[k] = o[k];
@@ -27,7 +27,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   let homeAt = 0, where = 'home', view = null, top = 0, bottom = 0, k = 1, sayT, onSheet = null, onUp = null, viaGear = false; // onUp: the sheet that back goes to
   const keep = (key, o) => { try { localStorage.setItem(key, JSON.stringify(o)); return true; } catch (e) { return false; /* storage is full */ } };
   const save = () => keep(Players.slot(who.now), data);
-  const sfx = n => { if (data.sound) Sound.play(n); };
+  const sfx = (n, x) => { if (data.sound) Sound.play(n, x); };
   const buzz = n => { if (data.buzz) window.LullNative?.buzz(n); };
   const say = t => { if (!t) return $('say').classList.remove('on'); $('say').textContent = t; $('say').classList.toggle('up', where === 'run' || where === 'fly'); $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), 2400); };
   const best = o => Math.max(0, ...Object.values(o));
@@ -108,7 +108,11 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   function sheet(html, click, { high, up } = {}) { // another sheet starts at its top. The same one, drawn again, stays where it was
     const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; $('sheet').classList.toggle('high', !!high); d.style.paddingTop = high ? Math.max(top, 20) + 24 + 'px' : ''; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; d.style.paddingBottom = (high ? 0 : bottom) + 22 + 'px'; onSheet = click; onUp = up || null; }
   const closeSheet = () => { $('sheet').hidden = true; onSheet = onUp = null; };
-  $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else onSheet?.(e); };
+  $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else if (e.target.closest('[data-how]')) how(e.target.closest('[data-how]').dataset.how); else onSheet?.(e); };
+  function how(k) { // from a sheet it goes back to that sheet as it was, from a game to the game
+    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && [d.innerHTML, onSheet, { up: onUp }], y = d.scrollTop, up = was && (() => { sheet(...was); d.scrollTop = y; });
+    sfx('tap'); sheet(howSheet(k), e => { if (e.target.closest('[data-ok]')) { sfx('tap'); if (up) up(); else closeSheet(); } }, { up });
+  }
   $('sheet').onsubmit = e => e.preventDefault(); // the keyboard's own button taps the main one
 
   // The part of the screen where a swipe from the side belongs to the game, not to Android's back gesture. Keep it as small as the game allows.
@@ -125,7 +129,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     if (where === 'home') homeAt = $('home').scrollTop;
     view?.stop(); view = null; where = g; guard(0, 0);
     const box = $('game'); box.hidden = g === 'home'; $('home').hidden = g !== 'home';
-    window.LullNative?.play?.(g === 'fly' || g === 'run');
+    window.LullNative?.play?.(g === 'fly' || g === 'run'); if (g === 'home') dim(); else stir();
     if (g === 'home') { $('around').hidden = true; box.innerHTML = ''; home(); $('home').scrollTop = homeAt; return; } // where you left it
     const w = innerWidth, h = innerHeight; k = Math.min(w / 412, h / 700);
     Object.assign(app, { k, h: Math.round(h / k), top: top / k, bottom: bottom / k });
@@ -144,6 +148,11 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   function open(g, day = 0) { const n = ++asked; app.daily = day; if (g === 'run') need3D().then(() => { if (n === asked && $('sheet').hidden) show('run'); }, () => say('This game couldn’t open')); else show(g); } // unless you went elsewhere while it loaded
   function goHome() { closeSheet(); say(''); app.daily = 0; show('home'); }
 
+  // The screen stays on while you think: until four minutes after the last touch, and never on the opening screen.
+  let lit = false, dimT; const dim = () => { clearTimeout(dimT); if (lit) { lit = false; window.LullNative?.awake?.(false); } };
+  function stir() { clearTimeout(dimT); dimT = setTimeout(dim, 24e4); if (!lit) { lit = true; window.LullNative?.awake?.(true); } }
+  addEventListener('pointerdown', () => { if (where !== 'home') stir(); }, true);
+
   // ---- called from Android, and when the screen changes
   window.Lull = {
     insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) { closeSheet(); show(where); } },
@@ -156,6 +165,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   let size = innerWidth + 'x' + innerHeight;
   addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; if (where !== 'home') { closeSheet(); show(where); } });
   addEventListener('contextmenu', e => e.preventDefault());
+  $('game').addEventListener('click', e => { const k = e.target.closest('[data-how]')?.dataset.how; if (k) { e.stopPropagation(); how(k); } }, true);
   // Hold Undo to go back through many moves.
   let again, held = false; const letGo = () => { clearTimeout(again); };
   $('game').addEventListener('pointerdown', e => {
