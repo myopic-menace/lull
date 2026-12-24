@@ -29,6 +29,7 @@ Small games for a spare moment, and Solitaire. Android, offline, no ads, no perm
 
 ## Test and release
 1. `node --test test/*.test.js` and `node test/ui.cjs [folder] [jobs]` (plays the app in Chromium; needs Playwright).
+   Also `node test/looks.cjs [folder] [sizes]` (every screen at eight sizes, with larger text and a well used save) and `node test/checks.cjs [numbers] [away] [stuck]`. All run on every pull request, and must find nothing before a release. `test/saves` holds a played save of every version: add one for each release.
    `node tools/monkey.cjs [seconds]` plays every game at random, looking for errors.
    `node tools/reopen.cjs [seconds]` closes and reopens every sit-down game in the middle, and checks that nothing is lost.
 2. Raise `versionCode` and `versionName` in `AndroidManifest.xml`, add `releases/notes-<version>.md`.

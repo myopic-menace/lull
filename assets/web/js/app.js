@@ -4,6 +4,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const $ = i => document.getElementById(i);
   let who = Players.read(localStorage);
   const player = () => who.list.find(p => p.id === who.now), several = () => who.list.length > 1;
+  let lost = false; // a save that couldn't be read
   function load(key) {
     const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0, goal: 0, tally: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0 },
       sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {}, quick: { day: 0, n: 0, done: {} } },
@@ -20,13 +21,16 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
       if (!SUDOKU_KINDS.some(k => k[0] === data.sudoku.kind)) data.sudoku.kind = 'classic';
       if (!SOL_NAMES[data.sol.kind]) data.sol.kind = 'klondike';
       if (!FLY_WORLDS[data.fly.world]) data.fly.world = 'sub'; if (!RUNNERS[data.run.hero]) data.run.hero = 'fox';
-    } catch (e) { /* start fresh */ }
+    } catch (e) { lost = true; keep(key + '-bad', localStorage.getItem(key), true); /* start fresh, with the old save put aside */ }
     return data;
   }
   const data = load(Players.slot(who.now)); // always this same object: another player's saves are put into it
   let homeAt = 0, where = 'home', view = null, top = 0, bottom = 0, k = 1, sayT, onSheet = null, onUp = null, viaGear = false; // onUp: the sheet that back goes to
-  const keep = (key, o) => { try { localStorage.setItem(key, JSON.stringify(o)); return true; } catch (e) { return false; /* storage is full */ } };
-  const save = () => keep(Players.slot(who.now), data);
+  function keep(key, o, raw) { try { localStorage.setItem(key, raw ? o : JSON.stringify(o)); return true; } catch (e) { return false; /* storage is full */ } };
+  let full = false; // said once that nothing can be saved
+  const save = () => { const ok = keep(Players.slot(who.now), data); if (!ok && !full) say('Your phone is out of space, so your games can’t be saved'); full = !ok; return ok; };
+  // Text as large as the phone is set to. Sheets never get narrower than a small phone, and the boards already fill the screen.
+  let larger = window.LullNative?.text?.() || 1; const text = () => { const n = Math.max(1, Math.min(1.6, larger)), s = document.documentElement.style; s.setProperty('--text', Math.min(n, 1.3)); s.setProperty('--sheet', Math.max(1, Math.min(n, innerWidth / 320))); }; text();
   const sfx = (n, x) => { if (data.sound) Sound.play(n, x); };
   const buzz = n => { if (data.buzz) window.LullNative?.buzz(n); };
   const say = t => { if (!t) return $('say').classList.remove('on'); $('say').textContent = t; $('say').classList.toggle('up', ['run', 'fly', 'slap'].includes(where)); $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), 2400); };
@@ -37,8 +41,9 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   function home() {
     homeDay = dayNumber();
     const s = data.sol, wins = Object.values(s.stats).reduce((a, g) => a + g.won, 0), count = g => Object.values(g.stats).reduce((a, l) => a + l.won, 0), pics = Object.keys(data.nono.solved).length, solCur = s.kind === 'klondike' ? s.cur : s.games[s.kind], going = solCur && solCur.log?.length && !solCur.done, today = data.daily.done[dayNumber()] || {}, did = Object.keys(today).length;
-    const TILES = { 'Five minutes': [['fly', FLY_WORLDS[data.fly.world], best(data.fly.best) ? `Best ${best(data.fly.best)}` : 'Three worlds to fly'], ['run', 'Rooftop Dash', data.run.best ? `Best ${data.run.best.toLocaleString()} m` : 'Run, jump and slide'],
-        ['twos', '2048', data.twos.best ? `Best ${data.twos.best.toLocaleString()}` : 'Slide and match'], ['blocks', 'Falling Blocks', data.blocks.cur && data.blocks.cur.score ? 'Game waiting' : data.blocks.best ? `Best ${data.blocks.best.toLocaleString()}` : 'Fill the rows'], ['slap', 'Rat Slap', 'Against Bolt, or two on one phone']],
+    const twosBest = data.twos.size === 4 ? data.twos.best : data.twos.boards[data.twos.size]?.best; // a tile shows the best of what it opens
+    const TILES = { 'Five minutes': [['fly', FLY_WORLDS[data.fly.world], data.fly.best[data.fly.world] ? `Best ${data.fly.best[data.fly.world]}` : 'Three worlds to fly'], ['run', 'Rooftop Dash', data.run.best ? `Best ${data.run.best.toLocaleString()} m` : 'Run, jump and slide'],
+        ['twos', '2048', twosBest ? `Best ${twosBest.toLocaleString()}` : 'Slide and match'], ['blocks', 'Falling Blocks', data.blocks.cur && data.blocks.cur.score ? 'Game waiting' : blocksBest(data.blocks)[data.blocks.mode] ? blocksBest(data.blocks)[data.blocks.mode] : 'Fill the rows'], ['slap', 'Rat Slap', 'Against Bolt, or two on one phone']],
       'Sit down': [['sol', 'Solitaire', going ? 'Game waiting' : wins ? `${wins.toLocaleString()} won` : 'Deal a new game'], ['nono', 'Nonogram', pics ? `${pics} of ${Pictures.LIST.length} pictures` : 'Uncover a picture'],
         ['sudoku', 'Sudoku', data.sudoku.cur && !data.sudoku.cur.done && data.sudoku.cur.past?.length ? 'Game waiting' : count(data.sudoku) ? `${count(data.sudoku).toLocaleString()} solved` : 'Four levels'], ['mines', 'Minesweeper', data.mines.cur?.mines && !data.mines.cur.won && data.mines.cur.hit < 0 ? 'Game waiting' : count(data.mines) ? `${count(data.mines).toLocaleString()} cleared` : 'Never a guess'],
         ['today', 'Today’s puzzles', did === 4 ? 'All four done' : did ? `${did} of 4 done` : 'One of each, new every day']] };
@@ -93,8 +98,9 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     sheet(`<h2 class="h2">Side by side</h2>${l.map(([t, rows]) => `<section class="tally"><h3>${t}</h3>${rows.map(([name, v]) => `<p><span>${esc(name)}</span><b>${v}</b></p>`).join('')}</section>`).join('') || '<p class="rules">Play a game and it shows up here.</p>'}`, null, { up: numbers });
   }
   // Today's puzzles, and those of the days before. Their games are kept apart from your own. Only a puzzle solved on its own day counts for the row.
+  let dailyOn = 0; // the day on which this page was opened, 0 when it is closed
   function daily(day = dayNumber(), month = dayDate(day).toISOString().slice(0, 7)) {
-    const now = dayNumber(), D = data.daily, solved = d => ({ ...D.late[d], ...D.done[d] });
+    const now = dayNumber(), D = data.daily; dailyOn = now; const solved = d => ({ ...D.late[d], ...D.done[d] });
     for (const g of Object.keys(DAILY)) if (D.games[g]) { D.games[D.day + '-' + g] = D.games[g]; delete D.games[g]; } // how 0.3 kept them
     if (D.day !== now) { D.day = now; for (const l of [D.done, D.late]) for (const d of Object.keys(l)) if (d < now - 800) delete l[d]; for (const g of Object.keys(D.games).slice(0, -12)) delete D.games[g]; save(); }
     const first = Date.UTC(+month.slice(0, 4), +month.slice(5) - 1, 1) / 864e5, last = Date.UTC(+month.slice(0, 4), +month.slice(5), 0) / 864e5, near = n => dayDate(n).toISOString().slice(0, 7), games = Object.fromEntries(Object.keys(DAILY).map(g => [g, D.games[day + '-' + g]]));
@@ -112,7 +118,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   // ---- sheets
   function sheet(html, click, { high, up } = {}) { // another sheet starts at its top. The same one, drawn again, stays where it was
     const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; $('sheet').classList.toggle('high', !!high); d.style.paddingTop = high ? Math.max(top, 20) + 24 + 'px' : ''; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; d.style.paddingBottom = (high ? 0 : bottom) + 22 + 'px'; onSheet = click; onUp = up || null; }
-  const closeSheet = () => { $('sheet').hidden = true; onSheet = onUp = null; };
+  const closeSheet = () => { $('sheet').hidden = true; dailyOn = 0; onSheet = onUp = null; };
   $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else if (e.target.closest('[data-how]')) how(e.target.closest('[data-how]').dataset.how); else onSheet?.(e); };
   function how(k) { // from a sheet it goes back to that sheet as it was, from a game to the game
     const d = $('sheet').firstElementChild, was = !$('sheet').hidden && [d.innerHTML, onSheet, { up: onUp }], y = d.scrollTop, up = was && (() => { sheet(...was); d.scrollTop = y; });
@@ -172,14 +178,15 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   // ---- called from Android, and when the screen changes
   window.Lull = {
     insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) { closeSheet(); show(where); } },
+    text(n) { larger = n; text(); },
     back() { if (!$('sheet').hidden) { if (onUp) { sfx('tap'); onUp(); } else closeSheet(); return true; } if (where === 'home') return false; const why = $('game').querySelector('.why'); if (why) { why.close(); return true; } if (view?.pause?.()) return true; goHome(); return true; },
     start(g) { if (g !== 'today' && !Object.hasOwn(GAMES, g)) return; closeSheet(); if (where === g && !app.daily) return; if (g === 'today') { goHome(); daily(); } else open(g); }, // from a shortcut on the app icon
     sleep() { view?.pause?.(); save(); Sound.sleep(); },
     get view() { return view; }, data, open, did
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return window.Lull.sleep(); if (where === 'home' && homeDay !== dayNumber()) { const y = $('home').scrollTop; home(); $('home').scrollTop = y; } }); // a new day has begun since you last looked
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return window.Lull.sleep(); if (where === 'home' && homeDay !== dayNumber()) { const y = $('home').scrollTop; home(); $('home').scrollTop = y; if (dailyOn && dailyOn !== dayNumber()) daily(); } }); // a new day has begun since you last looked
   let size = innerWidth + 'x' + innerHeight;
-  addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; if (where !== 'home') { closeSheet(); show(where); } });
+  addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; text(); if (where !== 'home') { closeSheet(); show(where); } });
   addEventListener('contextmenu', e => e.preventDefault());
   $('game').addEventListener('click', e => { const k = e.target.closest('[data-how]')?.dataset.how; if (k) { e.stopPropagation(); how(k); } }, true);
   // Hold Undo to go back through many moves.
@@ -190,6 +197,6 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   });
   for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, letGo);
   $('game').addEventListener('click', e => { if (held && e.isTrusted) { held = false; e.stopPropagation(); } }, true); // letting go is not one more
-  show('home');
+  show('home'); if (lost) say('Your saved games couldn’t be read');
   (window.requestIdleCallback || setTimeout)(() => need3D().catch(() => {})); // ready before it is wanted
 }

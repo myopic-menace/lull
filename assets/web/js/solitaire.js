@@ -100,7 +100,7 @@ function solitaireView(el, app) {
       app.save(); app.sfx('win'); app.buzz('win');
     }
     q('[data-a=undo]').disabled = true; if (app.daily) q('[data-a=over]').disabled = true; q('.finish').hidden = true;
-    const show = () => perch(endBox(el, note || 'You won', `${K.points ? s.score.toLocaleString() + ' points' : s.moves + ' moves'} in ${mmss(cur.t)}${unaided(cur)}${app.daily ? '' : bestSay(cur.t, stats(K.statKey(cur)).time)}`, app.daily ? 'Back to today' : 'Play again'));
+    const show = () => perch(endBox(el, note || 'You won', `${K.points ? some(s.score, 'point', 'points') : some(s.moves, 'move', 'moves')} in ${mmss(cur.t)}${unaided(cur)}${app.daily ? '' : bestSay(cur.t, stats(K.statKey(cur)).time)}`, app.daily ? 'Back to today' : 'Play again'));
     if (!first) { cards.forEach(d => { d.style.visibility = 'hidden'; }); return show(); }
     if (FINE) return later(show, 400);
     later(() => toss(show), 420);
@@ -140,7 +140,7 @@ function solitaireView(el, app) {
       const key = on === 'klondike' ? opts.draw : { freecell: 'fc', tripeaks: 'tp', pyramid: 'py', yukon: 'yk', golf: 'gf' }[on] || 's' + opts.suits, g = stats(key), waits = on !== kind && curOf(on)?.log.length && !curOf(on).done;
       const row = (k, t, d, v) => `<button class="line" role="switch" data-o="${k}" aria-checked="${v}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
       const seg = (name, l, v) => `<div class="seg">${l.map(([k, t]) => `<button data-${name}="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
-      app.sheet(`<h2 class="h2">New game</h2>${seg('kind', Object.entries(SOL_NAMES), on).replace('seg', 'seg kinds')}<div class="nums">${[[g.won, 'Won'], [g.played ? Math.round(100 * g.won / g.played) + '%' : '0%', 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time'], g.points ? [g.points.toLocaleString(), 'Best score'] : [g.bestRow, 'Best streak']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
+      app.sheet(`<h2 class="h2">New game</h2>${seg('kind', Object.entries(SOL_NAMES), on).replace('seg', 'seg kinds')}<div class="nums">${[[g.won.toLocaleString(), 'Won'], [winRate(g), 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time'], g.points ? [g.points.toLocaleString(), 'Best score'] : [g.bestRow, 'Best streak']].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
         ${on === 'klondike' ? row('draw', 'Draw three', 'Turn three cards at a time', opts.draw === 3) + row('fair', 'Winnable deals only', 'Every deal has at least one way to win', opts.fair) + (opts.fair ? seg('hard', [['0', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']], String(opts.hard)) : '')
           : SOL_RULES[on] ? `<p class="rules">${SOL_RULES[on]}</p>`
           : seg('suits', [['1', 'One suit'], ['2', 'Two suits'], ['4', 'Four suits']], String(opts.suits)) + '<p class="rules">Build down from king to ace. A finished run of one suit leaves the table, and eight runs win. Tap the deck for a new row. ' + (spiderSure(opts.suits) ? 'Every deal can be won.' : 'Four suits is the hardest of all, and not every deal can be won.') + '</p>'}

@@ -10,6 +10,8 @@ const barTop = app => Math.max(app.top, 20) + 6, footGap = app => app.bottom + 1
 const topBar = (app, l) => `<div class="solbar" style="top:${barTop(app)}px"><button data-a="home" aria-label="All games">${ico('back')}</button>${l.map(([k, v, t]) => `<div><b id="${k}">${v}</b><span>${t}</span></div>`).join('')}</div>`;
 const footBar = (app, l) => `<div class="solfoot" style="bottom:${footGap(app)}px;grid-template-columns:repeat(${l.length},1fr)">${l.map(([a, i, t]) => `<button data-a="${a}">${ico(i)}${t}</button>`).join('')}</div>`;
 const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`); // words someone typed
+const winRate = g => !g.played ? '0%' : Math.max(g.won ? 1 : 0, Math.min(g.won < g.played ? 99 : 100, Math.round(100 * g.won / g.played))) + '%'; // 100% only when every game was won
+const some = (n, one, more) => `${n.toLocaleString()} ${n === 1 ? one : more}`; // 1 line, 2 lines
 const mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
 // Where a finger is, in the game's own 412-wide units.
 const unit = (el, e) => { const r = el.getBoundingClientRect(), k = r.width / el.offsetWidth; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
@@ -27,7 +29,7 @@ function allNumbers(d) {
   add('Sudoku', SUDOKU_KINDS.flatMap(([kind, name]) => SUDOKU_LEVELS.flatMap(([k, t]) => wins(d.sudoku.stats[sudokuKey(k, kind)], kind === 'classic' ? t : `${name}, ${t.toLowerCase()}`))).concat([some(clean(d.sudoku.stats), 'Solved without a hint')])); add('Minesweeper', [...MINE_LEVELS.flatMap(([k, t]) => wins(d.mines.stats[k], t)), some(clean(d.mines.stats), 'Cleared without a hint')]);
   add('Flyer', [...Object.entries(FLY_WORLDS).map(([k, t]) => some(d.fly.best[k], `${t}, best`)), some(d.fly.flights, 'Flights'), some(d.fly.passed, 'Gates passed'), some(d.fly.goal, 'Goals done')]);
   add('Rooftop Dash', [some(d.run.best, 'Best', n(d.run.best) + ' m'), some(d.run.runs, 'Runs'), some(d.run.metres, 'All together', n(d.run.metres) + ' m'), some(d.run.gems, 'Gems'), some(d.run.goal, 'Goals done')]);
-  add('2048', [some(d.twos.best, 'Best'), some(d.twos.top, 'Highest tile'), ...[3, 5].map(k => some(d.twos.boards[k]?.best, `Best, ${k} by ${k}`)), some(d.twos.games, 'Games'), some(d.twos.goal, 'Goals done')]);
+  add('2048', [some(d.twos.best, 'Best'), some(d.twos.top, 'Highest tile', String(d.twos.top)), ...[3, 5].map(k => some(d.twos.boards[k]?.best, `Best, ${k} by ${k}`)), some(d.twos.games, 'Games'), some(d.twos.goal, 'Goals done')]);
   add('Falling Blocks', [some(d.blocks.best, 'Best'), some(d.blocks.sprint, 'Forty lines', mmss(Math.floor(d.blocks.sprint))), some(d.blocks.rush, 'Two minutes'), some(d.blocks.dig, 'Dig out', mmss(Math.floor(d.blocks.dig))), some(d.blocks.calm, 'Calm, most lines'), some(d.blocks.lines, 'Lines all together'), some(d.blocks.goal, 'Goals done')]);
   add('Rat Slap', [d.slap.won + d.slap.lost ? ['Against Bolt', `${n(d.slap.won)} won, ${n(d.slap.lost)} lost`] : null, some(d.slap.bestRow, 'Best streak'), some(d.slap.fast, 'Fastest slap', (d.slap.fast / 1000).toFixed(2) + ' s'), some(d.slap.goal, 'Goals done')]);
   return out.length ? out : [['Nothing yet', [['Play a game and it shows up here', '']]]];
@@ -57,7 +59,9 @@ const perch = (d, odds = .6) => { d.querySelector('.cat')?.remove(); if (Math.ra
 // board: says of a tap whether it is on the bright squares ('here', which does it too), elsewhere on the board ('off', which only puts the card away) or neither.
 function hintCard(el, app, text, label, act, gone, board) {
   el.querySelector('.why')?.close(); const d = document.createElement('div'); d.className = 'why glass'; d.style.bottom = footGap(app) + 76 + 'px'; d.innerHTML = `<p>${text}</p>${label ? `<button class="pill">${label}</button>` : ''}`; el.append(d);
-  const hide = [...el.querySelectorAll('.glowc,.show')].some(x => { const a = x.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom; });
+  // Where the card will lie, not where it is now: it is still on its way up.
+  const box = el.getBoundingClientRect(), scale = box.width / el.offsetWidth, from = box.top + d.offsetTop * scale, to = from + d.offsetHeight * scale;
+  const hide = [...el.querySelectorAll('.glowc,.show')].some(x => { const a = x.getBoundingClientRect(); return a.bottom > from && a.top < to; });
   if (hide) { d.style.bottom = 'auto'; d.style.top = app.top + 84 + 'px'; }
   const away = e => { if (d.contains(e.target)) return; const at = board?.(e); d.close(); if (at) e.stopImmediatePropagation(); if (at === 'here') act(); };
   d.close = () => { if (!d.isConnected) return; d.remove(); el.removeEventListener('pointerdown', away, true); gone?.(); };
@@ -98,7 +102,7 @@ function levelSheet(app, { levels: all, level, nums, go, note = '', more, tap, k
 }
 // How often a level was won, and the best time. Used by Sudoku and Minesweeper.
 const levelStats = (save, l) => save.stats[l] = save.stats[l] || { played: 0, won: 0, time: 0 };
-const levelNums = save => l => { const g = levelStats(save, l); return [[g.won, 'Won'], [g.played ? Math.round(100 * g.won / g.played) + '%' : '0%', 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time']]; };
+const levelNums = save => l => { const g = levelStats(save, l); return [[g.won.toLocaleString(), 'Won'], [winRate(g), 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time']]; };
 const unaided = g => g.helped === false && !g.back ? ', no hints' : ''; // for the box at the end. A game begun before 0.18 didn't keep count, and has no mark
 const bestSay = (t, best) => best && best < t ? `. Your best is ${mmss(best)}` : '';
 // helped: something was taken back on the way, so it counts as won but the time doesn't.
