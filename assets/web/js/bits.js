@@ -59,7 +59,9 @@ const perch = (d, odds = .6) => { d.querySelector('.cat')?.remove(); if (Math.ra
 // board: says of a tap whether it is on the bright squares ('here', which does it too), elsewhere on the board ('off', which only puts the card away) or neither.
 function hintCard(el, app, text, label, act, gone, board) {
   el.querySelector('.why')?.close(); const d = document.createElement('div'); d.className = 'why glass'; d.style.bottom = footGap(app) + 76 + 'px'; d.innerHTML = `<p>${text}</p>${label ? `<button class="pill">${label}</button>` : ''}`; el.append(d);
-  const hide = [...el.querySelectorAll('.glowc,.show')].some(x => { const a = x.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom; });
+  // Where the card will lie, not where it is now: it is still on its way up.
+  const box = el.getBoundingClientRect(), scale = box.width / el.offsetWidth, from = box.top + d.offsetTop * scale, to = from + d.offsetHeight * scale;
+  const hide = [...el.querySelectorAll('.glowc,.show')].some(x => { const a = x.getBoundingClientRect(); return a.bottom > from && a.top < to; });
   if (hide) { d.style.bottom = 'auto'; d.style.top = app.top + 84 + 'px'; }
   const away = e => { if (d.contains(e.target)) return; const at = board?.(e); d.close(); if (at) e.stopImmediatePropagation(); if (at === 'here') act(); };
   d.close = () => { if (!d.isConnected) return; d.remove(); el.removeEventListener('pointerdown', away, true); gone?.(); };
