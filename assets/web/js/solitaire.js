@@ -24,7 +24,7 @@ function solitaireView(el, app) {
   el.innerHTML = `<div class="felt"></div>
     ${topBar(app, [['tm', '', 'Time'], ['solS', '', second[0]], ['solM', '', K.third[0]]])}
     <div class="tbl" id="tbl" style="--cw:${W}px;--ch:${H}px"></div>
-    ${footBar(app, [...(app.daily ? [] : [['new', 'new', 'New']]), ['hint', 'hint', 'Hint'], ['undo', 'undo', 'Undo']])}
+    ${footBar(app, [app.daily ? ['over', 'turn', 'Restart'] : ['new', 'new', 'New'], ['hint', 'hint', 'Hint'], ['undo', 'undo', 'Undo']])}
     <button class="finish pill" data-a="finish" style="bottom:${foot + 80}px" hidden>Finish for me</button>`;
   const tbl = el.querySelector('#tbl'), q = x => el.querySelector(x), slotAt = {}, slotEl = {};
   for (const [id, x, y, m] of K.slots) { const d = document.createElement('div'); d.className = 'slot'; d.style.cssText = `left:${x}px;top:${y}px`; if (m === null) d.hidden = true; d.innerHTML = m === 'turn' ? ico('turn') : m || ''; tbl.append(d); slotAt[id] = [x, y]; slotEl[id] = d; }
@@ -48,7 +48,7 @@ function solitaireView(el, app) {
       at[c] = { id, i, x, y, z, up };
     });
     q('#solS').textContent = second[1](s); q('#solM').textContent = K.third[1](s); clock();
-    q('[data-a=undo]').disabled = !past.length || cur.done; q('.finish').hidden = !S.canFinish?.(s) || cur.done;
+    q('[data-a=undo]').disabled = !past.length || cur.done; if (app.daily) q('[data-a=over]').disabled = !past.length || cur.done; q('.finish').hidden = !S.canFinish?.(s) || cur.done;
   }
   const clock = () => { q('#tm').textContent = mmss(cur.t); };
   function go(m, moved = []) { // m: [from, n, to], or 0 for the deck
@@ -97,7 +97,7 @@ function solitaireView(el, app) {
       }
       app.save(); app.sfx('win'); app.buzz('win');
     }
-    q('[data-a=undo]').disabled = true; q('.finish').hidden = true;
+    q('[data-a=undo]').disabled = true; if (app.daily) q('[data-a=over]').disabled = true; q('.finish').hidden = true;
     const show = () => endBox(el, note || 'You won', `${K.points ? s.score.toLocaleString() + ' points' : s.moves + ' moves'} in ${mmss(cur.t)}`, app.daily ? 'Back to today' : 'Play again');
     if (!first) { cards.forEach(d => { d.style.visibility = 'hidden'; }); return show(); }
     if (FINE) return later(show, 400);
@@ -125,6 +125,12 @@ function solitaireView(el, app) {
   function start(same) {
     leave(); box.cur = same ? { ...cur, log: [], t: 0, done: false } : newGame();
     app.save(); app.sfx('flip'); app.redraw();
+  }
+  function overSheet() { // today's deal from the top. The time goes on, so it stays fair
+    app.sheet('<h2 class="h2">Start again?</h2><p>The cards go back to how they were dealt. Your time keeps going.</p><button class="pill wide" data-n="1">Start again</button><button class="pill plain wide" data-k="1">Keep playing</button>', e => {
+      if (e.target.closest('[data-k]')) { app.sfx('tap'); app.closeSheet(); }
+      if (e.target.closest('[data-n]')) { app.closeSheet(); box.cur = { ...cur, log: [], done: false }; app.save(); app.sfx('flip'); app.redraw(); }
+    });
   }
   function newSheet() {
     let on = kind;
@@ -197,7 +203,7 @@ function solitaireView(el, app) {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'undo' && past.length && !cur.done) { clearInterval(fin); s = past.pop(); cur.log.pop(); clearHint(); layout(); app.sfx('card'); app.save(); }
     if (a === 'hint' && !cur.done) hint();
-    if (a === 'new') newSheet(); if (a === 'again') { if (app.daily) app.today(); else start(false); } if (a === 'finish') finish(); if (a === 'home') app.home();
+    if (a === 'new') newSheet(); if (a === 'over' && past.length && !cur.done) overSheet(); if (a === 'again') { if (app.daily) app.today(); else start(false); } if (a === 'finish') finish(); if (a === 'home') app.home();
   };
   const off = clockFor(el, app, () => cur, () => cur.log.length && !cur.done);
   layout();

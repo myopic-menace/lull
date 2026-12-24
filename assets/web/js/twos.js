@@ -38,7 +38,7 @@ function twosView(el, app) {
   el.onpointerup = el.onpointercancel = () => { s = null; };
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'new' || a === 'again') { keep(); G.cur = Twos.start(r, N); draw(); app.sfx('slip'); app.save(); }
+    if (a === 'new' || a === 'again') { if (a === 'new' && G.cur.score > 200 && !Twos.stuck(G.cur)) app.say('Undo brings the old game back'); keep(); G.cur = Twos.start(r, N); draw(); app.sfx('slip'); app.save(); }
     if (a === 'undo' && G.past.length) { G.cur = G.past.pop(); draw(); app.sfx('slip'); app.save(); }
     if (a === 'size') app.sheet(`<h2 class="h2">Board</h2><div role="radiogroup">${TWOS_SIZES.map(([n, t, goal]) => { const best = n === 4 ? S.best : S.boards[n]?.best; return `<button class="line" role="radio" data-z="${n}" aria-checked="${n === N}"><span><b>${t}</b><small>${n} by ${n}, try for ${goal}. ${best ? `Best ${best.toLocaleString()}` : 'Not played yet'}</small></span><i class="dot"></i></button>`; }).join('')}</div><p class="rules">Each board keeps its own game, so you can come back to it.</p>`, v => {
       const z = +v.target.closest('[data-z]')?.dataset.z; if (!z) return; app.sfx('tap'); app.closeSheet(); if (z !== N) { app.save(); S.size = z; app.redraw(); }
