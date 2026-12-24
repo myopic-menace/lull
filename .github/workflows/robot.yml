@@ -58,12 +58,10 @@ jobs:
           NEW: ${{ steps.apk.outputs.new }}
           OLD: ${{ steps.apk.outputs.old }}
           PART: ${{ matrix.part }}
-          TRY: ${{ matrix.part }}
           PARTS: 3
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          case $TRY in 1) export EMUARGS="-feature -Vulkan";; 2) sudo apt-get install -y -q xvfb libgl1-mesa-dri libegl1 > /dev/null; export GPU=host SCREEN="xvfb-run -a";; 3) export GPU=swangle_indirect;; esac
           tools/robot/run.sh "$NEW" ${OLD:+"$OLD"}
       - uses: actions/upload-artifact@v4
         if: always() && steps.apk.outputs.go
