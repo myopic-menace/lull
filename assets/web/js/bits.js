@@ -61,6 +61,25 @@ function hintCard(el, app, text, label, act, gone, board) {
   d.close = () => { if (!d.isConnected) return; d.remove(); el.removeEventListener('pointerdown', away, true); gone?.(); };
   el.addEventListener('pointerdown', away, true); d.onclick = e => { if (e.target.closest('button')) { e.stopPropagation(); d.close(); act(); } };
 }
+// How to play each game, with a small picture where one says it best. Opened from a [data-how] button; app.js knows the way back.
+const HOW_ART = {
+  row: (n, on, sure = []) => `<div class="howrow"><b>${n}</b>${[...on].map((c, i) => `<i class="${c === '#' ? 'on' : c === 'x' ? 'no' : ''} ${sure.includes(i) ? 'sure' : ''}"></i>`).join('')}</div>`,
+  tiles: (...l) => `<div class="howrow big">${l.map(v => TWOS_COL[v] ? `<i style="background:${TWOS_COL[v][0]};color:${TWOS_COL[v][1]}">${v}</i>` : `<b>${v}</b>`).join('')}</div>`
+};
+const HOW_CARDS = ['Tap a card and it goes where it fits, or drag it yourself. Hint lights up a good move.'];
+const HOW = {
+  twos: () => ['2048', [HOW_ART.tiles(4, '+', 4, '=', 8), 'Swipe and every tile slides that way. Two alike that meet become one, worth both together.', 'A new tile comes after each swipe. The game ends when the board is full and nothing matches.', 'It helps to keep your highest tile in a corner.']],
+  blocks: () => ['Falling Blocks', ['Fill a row from side to side and it clears. The game ends when the blocks reach the top.', '<b>Turn</b> with the round arrow, or tap the board. Its left side turns the other way.', '<b>Down</b> moves faster while you hold it. <b>Double down</b> drops at once, where the outline shows.', '<b>Hold</b> puts a piece aside for later. Tap it again to swap.', 'Four rows at once are worth the most, and clearing with one piece after another adds up.']],
+  slap: () => ['Rat Slap', ['Take turns playing a card. Take every card to win.', '<b>Slap the pile</b> when two cards match, or match with one card between them. The first to slap takes it. Slap wrong and you lose a card.', '<b>Jack, queen, king, ace:</b> the other player gets 1, 2, 3 or 4 chances to play one too, or you take the pile.']],
+  nono: () => ['Nonogram', ['Fill squares to uncover a picture. The numbers say how many are filled in a row or column.', HOW_ART.row('3 1', '###x#'), 'Here that is a group of three, a gap, then one. There is always at least one gap between groups.', HOW_ART.row('4', '.###.', [1, 2, 3]), 'Start with the big numbers. However you place a group of four in five squares, the middle three are filled.', 'Mark a square empty when you’re sure of it. No picture ever needs a guess.']],
+  sudoku: () => ['Sudoku', ['Fill every row, column and box of nine with the numbers 1 to 9, each just once. No puzzle needs a guess.', 'Tap a square, then a number. The small number under each key says how many are left.', '<b>Hold a number</b> to keep it, then tap every square it goes in.', '<b>Notes</b> writes small numbers for what is still possible. They tidy themselves up as you go.', '<b>Hint</b> shows the next step and why it is certain.']],
+  mines: () => ['Minesweeper', ['Open every square that has no mine under it. The first tap is always safe, and you never have to guess.', 'A number says how many mines touch that square, corners too.', '<b>Hold a square</b> to put down a flag, or tap Flag to put down many.', 'Tap a number with all its flags down to open the rest around it.']],
+  klondike: () => ['Klondike', ['Move every card up to the four piles at the top, each in one suit from ace to king.', 'On the table, build down in alternating colors: a red 6 goes on a black 7. An empty column takes a king.', 'Tap the deck for more cards.', ...HOW_CARDS]],
+  spider: () => ['Spider', ['Build down from king to ace. A finished run of one suit leaves the table, and eight runs win.', 'Any card can go on one that is one higher, but only a run in one suit moves together. An empty column takes anything.', 'Tap the deck for a new row.', ...HOW_CARDS]],
+  ...Object.fromEntries(['freecell', 'tripeaks', 'pyramid', 'yukon', 'golf'].map(k => [k, () => [SOL_NAMES[k], [SOL_RULES[k], ...(['freecell', 'yukon'].includes(k) ? ['Move every card up to the four piles, each in one suit from ace to king.', ...HOW_CARDS] : ['Hint lights up a good move.'])]]]))
+};
+const howRow = k => `<button class="line" data-how="${k}"><span><b>How to play</b></span>${ico('right')}</button>`;
+const howSheet = k => { const [name, l] = HOW[k](); return `<h2 class="h2">How to play ${name}</h2>${l.map(t => t[0] === '<' && t.startsWith('<div') ? t : `<p class="how">${t}</p>`).join('')}<button class="pill wide" data-ok="1">Got it</button>`; };
 const switchRow = (k, t, d, on) => `<button class="line" role="switch" data-o="${k}" aria-checked="${!!on}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
 // levels: [[key, name, small print]]. go(level) starts a new game. more: rows of its own, and what a tap on one does.
 // kinds: [[key, name, how it plays]] for a game that comes in several; levels is then a function of the kind, and go gets it too.
@@ -78,5 +97,6 @@ function levelSheet(app, { levels: all, level, nums, go, note = '', more, tap, k
 // How often a level was won, and the best time. Used by Sudoku and Minesweeper.
 const levelStats = (save, l) => save.stats[l] = save.stats[l] || { played: 0, won: 0, time: 0 };
 const levelNums = save => l => { const g = levelStats(save, l); return [[g.won, 'Won'], [g.played ? Math.round(100 * g.won / g.played) + '%' : '0%', 'Win rate'], [g.time ? mmss(g.time) : 'None', 'Best time']]; };
+const bestSay = (t, best) => best && best < t ? `. Your best is ${mmss(best)}` : '';
 // helped: something was taken back on the way, so it counts as won but the time doesn't.
 function levelWon(save, l, t, helped) { const g = levelStats(save, l), best = !helped && g.time && t < g.time; g.played++; g.won++; if (!helped && (!g.time || best)) g.time = t; return best ? 'Your fastest win' : 'You won'; }

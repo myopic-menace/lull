@@ -69,7 +69,7 @@ const SOL_KINDS = {
     return {
       S, W, H, n: 52, face: c => cardFaceSmall(c / 13 | 0, c % 13), cols: 10, third: ['Streak', s => s.chain], statKey: () => 'tp', points: true,
       deal: c => S.deal(c.seed, Solitaire.random), pick: () => ({ seed: provenDeal(PEAKS_DEALS.tripeaks) }),
-      stock: s => S.draw(s), noStock: () => 'No cards left in the deck', stuck: s => !S.moves(s).length && !S.draw(s), stuckSay: 'No moves left. Undo, or start a new game',
+      stock: s => S.draw(s), noStock: () => 'No cards left in the deck', stuck: s => !S.moves(s).length && !S.draw(s), sure: true,
       slots: [['s', mid - 60, deckY, ''], ['w', mid, deckY, '']], targets: ['w'], stockAt: () => [0, deckY - 12, mid - 8, H + 24],
       place(s, put) {
         s.t.forEach((p, i) => p.forEach(c => put('t' + i, 0, c, x(i), y(i), S.free(s, i), 1 + i)));
@@ -83,7 +83,7 @@ const SOL_KINDS = {
     const S = Yukon, W = 52, H = 74, x = i => 8 + i * 57.300, tab = g.y + 96, top = i => x(3 + i);
     return {
       S, W, H, n: 52, face: cardFace, cols: 7, third: ['Moves', s => s.moves], statKey: () => 'yk',
-      deal: c => S.deal(c.seed, Solitaire.random), pick: () => ({ seed: provenDeal(MORE_DEALS.yukon) }), stuck: s => !S.canFinish(s) && !S.moves(s).length, stuckSay: 'No moves left. Undo, or start a new game',
+      deal: c => S.deal(c.seed, Solitaire.random), pick: () => ({ seed: provenDeal(MORE_DEALS.yukon) }), stuck: s => !S.canFinish(s) && !S.moves(s).length, sure: true,
       slots: [...[0, 1, 2, 3].map(i => ['f' + i, top(i), g.y, 'A']), ...[0, 1, 2, 3, 4, 5, 6].map(i => ['t' + i, x(i), tab, ''])],
       place(s, put) {
         s.f.forEach((p, j) => p.forEach((c, i) => put('f' + j, i, c, top(j), g.y, true)));
@@ -98,7 +98,7 @@ const SOL_KINDS = {
     return {
       S, W, H, n: 52, face: cardFace, cols: 7, second: ['Left', s => S.left(s)], third: ['Streak', s => s.chain], statKey: () => 'gf',
       deal: c => S.deal(c.seed, Solitaire.random), pick: () => ({ seed: provenDeal(MORE_DEALS.golf) }),
-      stock: s => S.draw(s), noStock: () => 'No cards left in the deck', stuck: s => !S.moves(s).length && !s.s.length, stuckSay: 'No moves left. Undo, or start a new game',
+      stock: s => S.draw(s), noStock: () => 'No cards left in the deck', stuck: s => !S.moves(s).length && !s.s.length, sure: true,
       slots: [...[0, 1, 2, 3, 4, 5, 6].map(i => ['t' + i, x(i), topY, null]), ['s', mid - 76, deckY, ''], ['w', mid, deckY, '']], targets: ['w'], stockAt: () => [0, deckY - 12, mid - 8, H + 24],
       place(s, put) {
         s.t.forEach((p, j) => p.forEach((c, i) => put('t' + j, i, c, x(j), topY + i * step, true)));
@@ -114,7 +114,7 @@ const SOL_KINDS = {
     return {
       S, W, H, n: 52, face: cardFace, cols: 7, second: ['Left', s => s.t.filter(p => p.length).length], third: ['Deck', s => `${s.trip} of ${S.TRIPS}`], statKey: () => 'py', pairs: true,
       deal: c => S.deal(c.seed, Solitaire.random), pick: () => ({ seed: provenDeal(PEAKS_DEALS.pyramid) }),
-      stock: s => S.draw(s), noStock: s => s.s.length || s.w.length ? 'That was the last time through the deck' : 'No cards left in the deck', stuck: s => !S.moves(s).length && !S.draw(s), stuckSay: 'No moves left. Undo, or start a new game',
+      stock: s => S.draw(s), noStock: s => s.s.length || s.w.length ? 'That was the last time through the deck' : 'No cards left in the deck', stuck: s => !S.moves(s).length && !S.draw(s), sure: true,
       slots: [...s28(i => ['t' + i, x(i), y(i), null]), ['s', at(0), deckY, 'turn'], ['w', at(1), deckY, ''], ['f', at(6), deckY, '']], targets: [...s28(i => 't' + i), 'w', 'f'], stockAt: () => [at(0) - 6, deckY - 8, W + 9, H + 16],
       place(s, put) {
         s.t.forEach((p, i) => p.forEach(c => put('t' + i, 0, c, x(i), y(i), true, 1 + i)));

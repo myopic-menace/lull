@@ -23,13 +23,13 @@ function twosView(el, app) {
     gone.forEach(g => { const d = old[g.id]; if (d) { delete old[g.id]; d.style.transform = pos(g.at); setTimeout(() => d.remove(), 130); } });
     Object.values(old).forEach(d => d.remove());
     G.best = Math.max(G.best, G.cur.score); G.top = Math.max(G.top || 0, Twos.top(G.cur)); S.top = Math.max(S.top, G.top); q('#sc').textContent = G.cur.score.toLocaleString(); q('#bs').textContent = G.best.toLocaleString(); q('#tp').textContent = Twos.top(G.cur); q('[data-a=undo]').disabled = !G.past.length;
-    if (Twos.stuck(G.cur)) endBox(el, 'No moves left', `${G.cur.score.toLocaleString()} points, highest tile ${Twos.top(G.cur).toLocaleString()}`); else q('.winbox')?.remove();
+    if (Twos.stuck(G.cur)) endBox(el, 'No moves left', `${G.cur.score.toLocaleString()} points${G.beat && G.cur.score > G.beat ? ', your best yet' : ''}. Highest tile ${Twos.top(G.cur).toLocaleString()}`); else q('.winbox')?.remove();
   }
   const keep = () => { G.past.push(G.cur); if (G.past.length > 20) G.past.shift(); };
   function go(d) {
     const o = Twos.slide(G.cur, d); if (!o) return;
-    const was = Twos.top(G.cur), gone = o.gone; delete o.gone; keep(); G.cur = Twos.add(o, r); draw(gone); app.save();
-    app.sfx(gone.length ? 'merge' : 'slip'); if (Twos.stuck(G.cur)) { S.games++; app.save(); app.sfx('hit'); app.buzz('hit'); }
+    const was = Twos.top(G.cur), gone = o.gone, old = Object.fromEntries(G.cur.tiles.map(t => [t.id, t.v])), made = Math.max(...o.tiles.map(t => old[t.id] && old[t.id] !== t.v ? t.v : 0)); delete o.gone; keep(); G.cur = Twos.add(o, r); draw(gone); app.save();
+    app.sfx(gone.length ? 'merge' : 'slip', made ? Math.min(12, Math.log2(made) - 2) : 0); if (Twos.stuck(G.cur)) { S.games++; app.save(); app.sfx('hit'); app.buzz('hit'); }
     else if (was < GOAL && Twos.top(G.cur) >= GOAL) { app.sfx('win'); app.buzz('win'); app.say(`You made ${GOAL}! Keep going`); }
   }
   let s = null;
@@ -38,9 +38,9 @@ function twosView(el, app) {
   el.onpointerup = el.onpointercancel = () => { s = null; };
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'new' || a === 'again') { if (a === 'new' && G.cur.score > 200 && !Twos.stuck(G.cur)) app.say('Undo brings the old game back'); keep(); G.cur = Twos.start(r, N); draw(); app.sfx('slip'); app.save(); }
+    if (a === 'new' || a === 'again') { if (a === 'new' && G.cur.score > 200 && !Twos.stuck(G.cur)) app.say('Undo brings the old game back'); G.beat = G.best; keep(); G.cur = Twos.start(r, N); draw(); app.sfx('slip'); app.save(); }
     if (a === 'undo' && G.past.length) { G.cur = G.past.pop(); draw(); app.sfx('slip'); app.save(); }
-    if (a === 'size') app.sheet(`<h2 class="h2">Board</h2><div role="radiogroup">${TWOS_SIZES.map(([n, t, goal]) => { const best = n === 4 ? S.best : S.boards[n]?.best; return `<button class="line" role="radio" data-z="${n}" aria-checked="${n === N}"><span><b>${t}</b><small>${n} by ${n}, try for ${goal}. ${best ? `Best ${best.toLocaleString()}` : 'Not played yet'}</small></span><i class="dot"></i></button>`; }).join('')}</div><p class="rules">Each board keeps its own game, so you can come back to it.</p>`, v => {
+    if (a === 'size') app.sheet(`<h2 class="h2">Board</h2><div role="radiogroup">${TWOS_SIZES.map(([n, t, goal]) => { const best = n === 4 ? S.best : S.boards[n]?.best; return `<button class="line" role="radio" data-z="${n}" aria-checked="${n === N}"><span><b>${t}</b><small>${n} by ${n}, try for ${goal}. ${best ? `Best ${best.toLocaleString()}` : 'Not played yet'}</small></span><i class="dot"></i></button>`; }).join('')}</div><p class="rules">Each board keeps its own game, so you can come back to it.</p>${howRow('twos')}`, v => {
       const z = +v.target.closest('[data-z]')?.dataset.z; if (!z) return; app.sfx('tap'); app.closeSheet(); if (z !== N) { app.save(); S.size = z; app.redraw(); }
     });
     if (a === 'home') app.home();

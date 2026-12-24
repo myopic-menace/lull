@@ -24,6 +24,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.900;st
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.g2+.h2{margin-top:6px}
 .gt{text-align:left;padding:0 0 13px;overflow:hidden;display:flex;flex-direction:column}.gt .gp{display:block;height:116px;margin-bottom:10px;overflow:hidden}.gt b,.gt small{padding:0 14px}.gt b{font-weight:500;font-size:16.500px;line-height:1.2}.gt small{font-size:14px;color:var(--t2)}
 .gt:last-child:nth-child(odd){grid-column:span 2}.gt:last-child:nth-child(odd) .gp{height:158px}.art{width:100%;height:100%;display:block}
+/* a wide screen shows more of the fair */
+@media(min-width:600px) and (min-height:800px){.bd{height:700px;-webkit-mask-image:linear-gradient(#000 480px,transparent);mask-image:linear-gradient(#000 480px,transparent)}.hb{max-width:640px}.hb header{margin-bottom:min(36vh,400px)}.gt .gp{height:176px}.gt:last-child:nth-child(odd) .gp{height:200px}}
 /* sheets and notes */
 #sheet{position:fixed;inset:0;background:rgba(0,1,3,.62);display:grid;place-items:end center;z-index:40}
 #sheet>div{width:min(560px,100%);border-radius:22px 22px 0 0;padding:24px 20px;background:var(--sheen),#0B1020;box-shadow:inset 0 1px 0 rgba(255,255,255,.13);display:flex;flex-direction:column;gap:14px;animation:rise .32s cubic-bezier(.3,.7,.2,1)}#sheet{animation:enter .2s}@keyframes rise{from{transform:translateY(40px);opacity:0}}

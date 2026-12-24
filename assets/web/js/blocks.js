@@ -41,9 +41,9 @@ function blocksView(el, app) {
     q('#gt').textContent = g.won ? { sprint: 'Forty lines', dig: 'Dug out', rush: 'Time’s up' }[M] : g.over ? 'Game over' : begun ? 'Paused' : BLOCK_MODES.find(m => m[0] === M)[1];
     q('#gm').textContent = g.won && RACE ? `Done in ${clock(g.time)}${!wasTime || g.time < wasTime ? ', your best yet' : ''}. Tap to go again` : g.over && RACE ? `${M === 'dig' ? `${g.rubble()} rows` : `${40 - g.lines} lines`} to go. Tap to try again` : g.over ? `${g.score.toLocaleString()} points${g.score && M !== 'calm' && g.score > was ? ', your best yet' : ''}. Tap to go again` : begun ? 'Tap to go on' : 'Tap to play'; q('[data-a=fresh]').hidden = g.over || !begun; q('#gc').hidden = false;
   }
-  const old = () => [M === 'rush' ? G.rush : G.best, RACE ? G[M] : 0]; let [was, wasTime] = old(), late = 0;
+  const old = () => [M === 'rush' ? G.rush : G.best, RACE ? G[M] : 0]; let [was, wasTime] = old(), late = 0, lv = g.level;
   function landed(r) {
-    if (!r) return; G.lines += r.length; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place');
+    if (!r) return; G.lines += r.length; if (r.length && M === 'classic' && g.level > lv && !g.note) g.note = `Level ${g.level}`; lv = g.level; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place', r.length);
     if (r.length) { flash = { rows: r, t: .22 }; app.buzz('tap'); }
     if (g.over) { paused = true; soft = false; late = performance.now(); G.games++; app.sfx(g.won ? 'win' : 'hit'); app.buzz(g.won ? 'win' : 'hit'); if (g.won && RACE) G[M] = Math.min(G[M] || 1e9, g.time); store(); card(); }
   }
@@ -56,7 +56,7 @@ function blocksView(el, app) {
   };
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
   const act = { left: () => g.shift(-1) && app.sfx('slip'), right: () => g.shift(1) && app.sfx('slip'), turn: () => g.turn(1) && app.sfx('turn'), back: () => g.turn(-1) && app.sfx('turn'), drop: () => landed(g.drop()), down: () => { soft = true; } };
-  const fresh = () => { [was, wasTime] = old(); g = begin(); shown = ''; paused = false; q('#gc').hidden = true; run(); };
+  const fresh = () => { [was, wasTime] = old(); g = begin(); lv = g.level; shown = ''; paused = false; q('#gc').hidden = true; run(); };
   function wake() { if (!paused) return false; if (g.over) { if (performance.now() - late > 500) fresh(); return true; } paused = false; q('#gc').hidden = true; run(); return true; }
   function pause() { if (paused) return false; paused = true; soft = false; letGo(); store(); card(); return true; }
   // Two thumbs can be down at once: remember which button each finger holds.
@@ -72,7 +72,7 @@ function blocksView(el, app) {
   function modes(mode = M, start = G.start) { // nothing changes until Start
     const best = { classic: G.best && `Best ${G.best.toLocaleString()}`, sprint: G.sprint && `Best ${clock(G.sprint)}`, calm: G.calm && `Most lines ${G.calm}`, dig: G.dig && `Best ${clock(G.dig)}`, rush: G.rush && `Best ${G.rush.toLocaleString()}` };
     app.sheet(`<h2 class="h2">Falling Blocks</h2><div role="radiogroup">${BLOCK_MODES.map(([k, t, d]) => `<button class="line" role="radio" data-m="${k}" aria-checked="${k === mode}"><span><b>${t}</b><small>${d}${best[k] ? '. ' + best[k] : ''}</small></span><i class="dot"></i></button>`).join('')}</div>
-      ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}<p class="rules">Four lines at once are worth the most, and clearing with one piece after another adds up. Tap the left side of the board to turn a piece the other way.</p><button class="pill wide" data-n="1">Start</button>`, e => {
+      ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}<button class="pill wide" data-n="1">Start</button>${howRow('blocks')}`, e => {
       const m = e.target.closest('[data-m]')?.dataset.m, l = e.target.closest('[data-l]')?.dataset.l; if (m || l) { app.sfx('tap'); modes(m || mode, l ? +l : start); }
       if (e.target.closest('[data-n]')) { app.closeSheet(); store(); g.over = true; G.cur = null; G.mode = mode; G.start = start; app.redraw(); }
     });

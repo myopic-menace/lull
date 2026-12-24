@@ -63,7 +63,7 @@ function minesView(el, app) {
     if (s.won || s.hit >= 0) return; if (flagging && !s.open[i]) return flag(i);
     const o = s.open[i] ? Mines.around(s, i) : Mines.open(s, i, Math.random); if (o === s) return;
     s = o; draw(); ripple(i); store(); app.sfx(s.hit >= 0 ? 'hit' : 'dig');
-    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => endBox(el, t, `Cleared in ${mmss(s.t)}`, app.daily ? 'Back to today' : 'Play again'), 700); }
+    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => endBox(el, t, `Cleared in ${mmss(s.t)}${app.daily ? '' : bestSay(s.t, levelStats(S, s.level).time)}`, app.daily ? 'Back to today' : 'Play again'), 700); }
     if (s.hit >= 0) { if (!app.daily) levelStats(S, s.level).played++; app.save(); app.buzz('hit'); later(lost, 700); }
   }
   // One slip needn't end a long game: the field goes back to how it was before the tap. It can still be won, but not in a best time.
@@ -91,7 +91,7 @@ function minesView(el, app) {
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'mode') { flagging = !flagging; app.sfx('tap'); draw(); } if (a === 'zoom') { size(c < CLOSE - 6 ? CLOSE : whole); app.sfx('tap'); draw(); } if (a === 'hint') hint(); if (a === 'again') start(s.level); if (a === 'back') takeBack(); if (a === 'home') app.home();
-    if (a === 'new') levelSheet(app, { levels: MINE_LEVELS, level: S.level, nums: levelNums(S), go: start, note: '<p class="rules">A number says how many mines touch it, corners too. Open every square without one. Tap a number with all its flags down to open the rest around it.</p>' });
+    if (a === 'new') levelSheet(app, { levels: MINE_LEVELS, level: S.level, nums: levelNums(S), go: start, note: s.mines && !s.won && s.hit < 0 ? '<p class="rules">This ends the field you’re on.</p>' : '', more: () => howRow('mines') });
   };
   draw(); if (s.won) endBox(el, 'Puzzle solved', `Cleared in ${mmss(s.t)}`, 'Back to today'); else if (s.hit >= 0) lost(); const off = clockFor(el, app, () => ({ get t() { return s.t; }, set t(v) { s.t = v; if (box.cur) box.cur.t = v; } }), () => s.mines && s.hit < 0 && !s.won);
   return { state: () => s, stop() { off(); cancelAnimationFrame(glide); store(); clearTimeout(p?.t); timers.forEach(clearTimeout); el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onclick = null; } };
