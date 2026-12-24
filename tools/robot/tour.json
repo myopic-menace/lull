@@ -6,6 +6,8 @@
   "tour": [
     { "name": "Settings", "steps": ["Settings"], "see": "Your numbers" },
     { "name": "Your numbers", "steps": ["Settings", "Your numbers"], "see": "Nothing yet|Solitaire", "explore": 4 },
+    { "name": "Players", "steps": ["Settings", "Players"], "see": "Add a player", "explore": 8 },
+    { "name": "A second player", "steps": ["Settings", "Players", "Add a player", "type:Sam", "Start playing", "~^Sam"], "see": "Player 1", "explore": 8 },
     { "name": "Submarine flyer", "steps": ["~Three worlds to fly", "play:20"] },
     { "name": "Rooftop Dash", "steps": ["Rooftop Dash", "wait:2500", "play:20"] },
     { "name": "2048", "steps": ["2048", "swipe:left", "swipe:up", "swipe:right", "swipe:down", "play:16"], "see": "Score" },

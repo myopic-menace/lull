@@ -9,6 +9,7 @@ const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const barTop = app => Math.max(app.top, 20) + 6, footGap = app => app.bottom + 18, footTop = app => app.h - footGap(app) - 64;
 const topBar = (app, l) => `<div class="solbar" style="top:${barTop(app)}px"><button data-a="home" aria-label="All games">${ico('back')}</button>${l.map(([k, v, t]) => `<div><b id="${k}">${v}</b><span>${t}</span></div>`).join('')}</div>`;
 const footBar = (app, l) => `<div class="solfoot" style="bottom:${footGap(app)}px;grid-template-columns:repeat(${l.length},1fr)">${l.map(([a, i, t]) => `<button data-a="${a}">${ico(i)}${t}</button>`).join('')}</div>`;
+const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`); // words someone typed
 const mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
 // Where a finger is, in the game's own 412-wide units.
 const unit = (el, e) => { const r = el.getBoundingClientRect(), k = r.width / el.offsetWidth; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };

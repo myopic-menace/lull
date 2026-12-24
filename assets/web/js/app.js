@@ -1,25 +1,32 @@
 // Lull: what is saved, moving between screens, sheets, and the link to Android (window.LullNative).
 const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksView, slap: ratSlapView, sol: solitaireView, nono: nonogramView, sudoku: sudokuView, mines: minesView };
 {
-  const $ = i => document.getElementById(i), KEY = 'lull';
-  const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0, goal: 0, tally: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0 },
-    sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {} },
-    twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, dig: 0, rush: 0, games: 0, lines: 0 },
-    slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, pace: 900, rules: {} },
-    nono: { cur: null, size: 10, solved: {}, murals: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
-  try { // take what was saved, keep the shape above
-    const o = JSON.parse(localStorage.getItem(KEY)) || {};
-    for (const k of ['sound', 'buzz']) if (typeof o[k] === 'boolean') data[k] = o[k];
-    const same = (a, b) => a === null ? typeof b === 'object' : (typeof a === typeof b && b !== null && Array.isArray(a) === Array.isArray(b)); // a part of the wrong kind is left out
-    const take = (to, from) => { for (const k in from) if (!(k in to) || same(to[k], from[k])) to[k] = k === 'opts' ? take(to[k], from[k]) : from[k]; return to; };
-    for (const k of [...Object.keys(GAMES), 'daily']) take(data[k], o[k]);
-    if (!TWOS_SIZES.some(z => z[0] === data.twos.size)) data.twos.size = 4; if (!BLOCK_MODES.some(m => m[0] === data.blocks.mode)) data.blocks.mode = 'classic';
-    if (!SUDOKU_KINDS.some(k => k[0] === data.sudoku.kind)) data.sudoku.kind = 'classic';
-    if (!SOL_NAMES[data.sol.kind]) data.sol.kind = 'klondike';
-    if (!FLY_WORLDS[data.fly.world]) data.fly.world = 'sub'; if (!RUNNERS[data.run.hero]) data.run.hero = 'fox';
-  } catch (e) { /* start fresh */ }
+  const $ = i => document.getElementById(i);
+  let who = Players.read(localStorage);
+  const player = () => who.list.find(p => p.id === who.now), several = () => who.list.length > 1;
+  function load(key) {
+    const data = { sound: true, buzz: true, fly: { world: 'sub', best: {}, flights: 0, passed: 0, extra: 0, goal: 0, tally: 0 }, run: { hero: 'fox', best: 0, runs: 0, metres: 0, gems: 0, goal: 0 },
+      sol: { kind: 'klondike', cur: null, games: {}, stats: {}, opts: { draw: 1, fair: true, suits: 1, hard: 0 } }, daily: { day: 0, games: {}, done: {}, late: {} },
+      twos: { size: 4, boards: {}, cur: null, past: [], best: 0, top: 0, games: 0 }, blocks: { cur: null, best: 0, mode: 'classic', start: 1, sprint: 0, calm: 0, dig: 0, rush: 0, games: 0, lines: 0 },
+      slap: { cur: null, two: false, level: 'medium', won: 0, lost: 0, row: 0, bestRow: 0, fast: 0, pace: 900, rules: {} },
+      nono: { cur: null, size: 10, solved: {}, murals: {}, patterns: 0, cross: true }, sudoku: { cur: null, level: 'medium', kind: 'classic', stats: {}, check: false }, mines: { cur: null, level: 'medium', stats: {} } };
+    try { // take what was saved, keep the shape above
+      const o = JSON.parse(localStorage.getItem(key)) || {};
+      for (const k of ['sound', 'buzz']) if (typeof o[k] === 'boolean') data[k] = o[k];
+      const same = (a, b) => a === null ? typeof b === 'object' : (typeof a === typeof b && b !== null && Array.isArray(a) === Array.isArray(b)); // a part of the wrong kind is left out
+      const take = (to, from) => { for (const k in from) if (!(k in to) || same(to[k], from[k])) to[k] = k === 'opts' ? take(to[k], from[k]) : from[k]; return to; };
+      for (const k of [...Object.keys(GAMES), 'daily']) take(data[k], o[k]);
+      if (!TWOS_SIZES.some(z => z[0] === data.twos.size)) data.twos.size = 4; if (!BLOCK_MODES.some(m => m[0] === data.blocks.mode)) data.blocks.mode = 'classic';
+      if (!SUDOKU_KINDS.some(k => k[0] === data.sudoku.kind)) data.sudoku.kind = 'classic';
+      if (!SOL_NAMES[data.sol.kind]) data.sol.kind = 'klondike';
+      if (!FLY_WORLDS[data.fly.world]) data.fly.world = 'sub'; if (!RUNNERS[data.run.hero]) data.run.hero = 'fox';
+    } catch (e) { /* start fresh */ }
+    return data;
+  }
+  const data = load(Players.slot(who.now)); // always this same object: another player's saves are put into it
   let where = 'home', view = null, top = 0, bottom = 0, k = 1, sayT, onSheet = null;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* storage is full */ } };
+  const keep = (key, o) => { try { localStorage.setItem(key, JSON.stringify(o)); return true; } catch (e) { return false; /* storage is full */ } };
+  const save = () => keep(Players.slot(who.now), data);
   const sfx = n => { if (data.sound) Sound.play(n); };
   const buzz = n => { if (data.buzz) window.LullNative?.buzz(n); };
   const say = t => { if (!t) return $('say').classList.remove('on'); $('say').textContent = t; $('say').classList.toggle('up', where === 'run' || where === 'fly'); $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), 2400); };
@@ -35,13 +42,43 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
       'Sit down': [['sol', 'Solitaire', going ? 'Game waiting' : wins ? `${wins} won` : 'Deal a new game'], ['nono', 'Nonogram', pics ? `${pics} of ${Pictures.LIST.length} pictures` : 'Uncover a picture'],
         ['sudoku', 'Sudoku', data.sudoku.cur && !data.sudoku.cur.done && data.sudoku.cur.past?.length ? 'Game waiting' : count(data.sudoku) ? `${count(data.sudoku)} solved` : 'Four levels'], ['mines', 'Minesweeper', data.mines.cur?.mines && !data.mines.cur.won && data.mines.cur.hit < 0 ? 'Game waiting' : count(data.mines) ? `${count(data.mines)} cleared` : 'Never a guess'],
         ['today', 'Today’s puzzles', did === 4 ? 'All four done' : did ? `${did} of 4 done` : 'One of each, new every day']] };
-    $('home').innerHTML = `<svg class="bd" viewBox="0 0 412 470" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${nightFair()}</svg><div class="hb" style="padding-top:${Math.max(top, 24) + 18}px;padding-bottom:${bottom + 28}px"><header><h1 class="h1">Lull</h1><button id="gear" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5"/></svg></button></header>
+    $('home').innerHTML = `<svg class="bd" viewBox="0 0 412 470" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${nightFair()}</svg><div class="hb" style="padding-top:${Math.max(top, 24) + 18}px;padding-bottom:${bottom + 28}px"><header><h1 class="h1">Lull</h1>${several() ? `<button id="who" aria-label="${esc(player().name)} is playing. Change player"><span>${esc(player().name)}</span></button>` : ''}<button id="gear" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5"/></svg></button></header>
       ${Object.entries(TILES).map(([t, l]) => `<h2 class="h2">${t}</h2><div class="g2">${l.map((g, i) => `<button data-g="${g[0]}" class="gt glass"><span class="gp">${scene(g[0], { fly: data.fly.world, hero: data.run.hero }, i === l.length - 1 && i % 2 === 0)}</span><b>${g[1]}</b><small>${g[2]}</small></button>`).join('')}</div>`).join('')}</div>`;
   }
-  $('home').onclick = e => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) { sfx('tap'); if (g === 'today') daily(); else open(g); } if (e.target.closest('#gear')) settings(); };
+  $('home').onclick = e => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) { sfx('tap'); if (g === 'today') daily(); else open(g); } if (e.target.closest('#gear')) settings(); if (e.target.closest('#who')) { sfx('tap'); players(); } };
   function settings() {
     const row = (n, t, d) => `<button class="line" role="switch" data-o="${n}" aria-checked="${data[n]}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
-    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, tiles, wings and footsteps')}${row('buzz', 'Vibration', 'When you crash or win')}<button class="line" data-n="1"><span><b>Your numbers</b><small>Wins, best times and records in every game</small></span>${ico('right')}</button><p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } if (e.target.closest('[data-n]')) { sfx('tap'); numbers(); } });
+    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, tiles, wings and footsteps')}${row('buzz', 'Vibration', 'When you crash or win')}<button class="line" data-n="1"><span><b>Your numbers</b><small>Wins, best times and records in every game</small></span>${ico('right')}</button><button class="line" data-p="1"><span><b>Players</b><small>${several() ? `${esc(player().name)} is playing` : 'Separate scores and saved games for someone else'}</small></span>${ico('right')}</button><p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } if (e.target.closest('[data-n]')) { sfx('tap'); numbers(); } if (e.target.closest('[data-p]')) { sfx('tap'); players(); } });
+  }
+  // Players: each has saves of their own. Only ever opened from the opening screen, so no game is running.
+  function become(next, gone) { // the list as it will be, and who leaves it. False if the phone has no room to write it down
+    if (gone) localStorage.removeItem(Players.slot(gone));
+    if (!gone && !save() || !keep(Players.KEY, next)) { say('Your phone is out of space'); return false; }
+    const on = who.now, { sound, buzz } = data, fresh = localStorage.getItem(Players.slot(next.now)) === null; who = next;
+    if (who.now !== on) { Object.assign(data, load(Players.slot(who.now))); if (fresh) Object.assign(data, { sound, buzz }); save(); }
+    home(); return true;
+  }
+  function players() {
+    say('');
+    sheet(`<h2 class="h2">Players</h2><div role="radiogroup" aria-label="Who is playing">${who.list.map(p => `<div class="line"><button class="line" role="radio" data-w="${p.id}" aria-checked="${p.id === who.now}"><i class="dot"></i><span><b>${esc(p.name)}</b></span></button><button class="edit" data-e="${p.id}" aria-label="Change ${esc(p.name)}">${ico('pen')}</button></div>`).join('')}</div>
+      <p class="rules">Each player has their own scores, saved games and settings.</p>${who.list.length < Players.MAX ? '<button class="pill plain wide" data-n="1">Add a player</button>' : ''}`, e => {
+      const w = +e.target.closest('[data-w]')?.dataset.w, ed = +e.target.closest('[data-e]')?.dataset.e;
+      if (w) { sfx('tap'); if (w === who.now) return closeSheet(); if (become({ ...who, now: w })) { closeSheet(); say(`${player().name} is playing`); } }
+      if (ed) { sfx('tap'); naming(who.list.find(p => p.id === ed)); } if (e.target.closest('[data-n]')) { sfx('tap'); naming(); }
+    });
+  }
+  function naming(p) { // at the top of the screen, clear of the keyboard
+    say('');
+    sheet(`<h2 class="h2">${p ? 'Change player' : 'New player'}</h2><form><input class="name" aria-label="Name" placeholder="Name" value="${p ? esc(p.name) : ''}" maxlength="${Players.LONG}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><button class="pill wide" data-n="1">${p ? 'Save' : 'Start playing'}</button></form>${p && p.id !== 1 ? '<button class="pill plain wide" data-r="1">Remove player</button>' : ''}`, e => {
+      if (e.target.closest('[data-n]')) { const t = $('sheet').querySelector('input').value; sfx('tap'); if (p) { if (become(Players.rename(who, p.id, t))) players(); } else if (become(Players.add(who, t))) { closeSheet(); say(`${player().name} is playing`); } }
+      if (e.target.closest('[data-r]')) { sfx('tap'); removing(p); }
+    }, true); if (!p) $('sheet').querySelector('input').focus();
+  }
+  function removing(p) {
+    sheet(`<h2 class="h2">Remove ${esc(p.name)}?</h2><p>Their scores and saved games will be gone for good.</p><button class="pill wide" data-n="1">Keep</button><button class="pill plain wide" data-r="1">Remove</button>`, e => {
+      if (e.target.closest('[data-n]')) { sfx('tap'); players(); }
+      if (e.target.closest('[data-r]') && become(Players.remove(who, p.id), p.id)) { sfx('tap'); players(); say(`${p.name} is removed`); }
+    });
   }
   function numbers() {
     sheet(`<h2 class="h2">Your numbers</h2>${allNumbers(data).map(([t, l]) => `<section class="tally"><h3>${t}</h3>${l.map(([k, v]) => `<p><span>${k}</span><b>${v}</b></p>`).join('')}</section>`).join('')}`);
@@ -63,10 +100,11 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   }
 
   // ---- sheets
-  function sheet(html, click) { // another sheet starts at its top. The same one, drawn again, stays where it was
-    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; $('sheet').firstElementChild.style.paddingBottom = bottom + 22 + 'px'; onSheet = click; }
+  function sheet(html, click, high) { // another sheet starts at its top. The same one, drawn again, stays where it was
+    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; $('sheet').classList.toggle('high', !!high); d.style.paddingTop = high ? Math.max(top, 20) + 24 + 'px' : ''; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; d.style.paddingBottom = (high ? 0 : bottom) + 22 + 'px'; onSheet = click; }
   const closeSheet = () => { $('sheet').hidden = true; onSheet = null; };
   $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else onSheet?.(e); };
+  $('sheet').onsubmit = e => e.preventDefault(); // the keyboard's own button taps the main one
 
   // The part of the screen where a swipe from the side belongs to the game, not to Android's back gesture. Keep it as small as the game allows.
   let guarded = '0,0';
