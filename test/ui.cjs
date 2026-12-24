@@ -13,6 +13,8 @@ const RED = c => ((c / 13) | 0) % 2;
     const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => m.type() === 'error' && !/favicon|404/.test(m.text()) && errs.push(m.text()));
     await p.addInitScript(() => { window.LullNative = { calls: [], buzz(k) { this.calls.push('buzz ' + k); }, play(v) { this.calls.push('play ' + v); }, awake(v) { this.calls.push('awake ' + v); }, guard(a, b) { this.area = [a, b]; }, version: () => 'test', copyOut(n) { this.calls.push('out ' + n); }, copyIn() { this.calls.push('in'); }, keepSpare(t) { sessionStorage.spare = t; }, spare: () => sessionStorage.spare || '' }; });
+    // when a tap brings something new, a person needs a moment to see it. Lull takes a tap that comes sooner for the second one of a double tap
+    const click = p.click.bind(p), shown = () => p.evaluate(() => { const f = document.getElementById('game').firstElementChild; if (f !== window.lastFirst) { window.lastFirst = f; window.draws = (window.draws || 0) + 1; } return [window.draws, document.getElementById('home').hidden, document.getElementById('sheet').hidden, document.querySelector('#sheet .h2')?.textContent].join(); }).catch(() => ''); p.click = async (sel, o) => { const was = await shown(); await click(sel, o); if (await shown() !== was) await p.waitForTimeout(360); };
     await p.goto(url); await p.evaluate(() => { Lull.insets(44, 20); return document.fonts.ready; });
     const J = (f, a) => p.evaluate(f, a), shot = n => OUT && p.screenshot({ path: `${OUT}/${name}-${n}.png` }), open = g => p.click(`[data-g=${g}]`), back = () => J(() => Lull.back());
     const swipe = async (x, y) => { await p.mouse.move(w / 2, h / 2); await p.mouse.down(); await p.mouse.move(w / 2 + x, h / 2 + y, { steps: 3 }); await p.mouse.up(); };
@@ -399,8 +401,8 @@ const RED = c => ((c / 13) | 0) % 2;
       await to(); await p.click('[data-i]'); ok('and for a file', await J(() => LullNative.calls.at(-1) === 'in')); await J(() => Lull.opened('{"a":1}')); ok('another file is refused', (await p.textContent('#say')).includes('isn’t a copy')); await J(() => Lull.opened(null)); ok('so is one that can’t be read', (await p.textContent('#say')).includes('couldn’t'));
       await J(() => { localStorage.clear(); sessionStorage.clear(); Lull.sleep = () => {}; }); await p.goto(url); await J(() => { Lull.insets(44, 20); Lull.data.run.best = 5; Lull.sleep(); }); const other = await now(); await J(f => Lull.opened(f), file); await p.waitForTimeout(350); await shot('open'); ok('it asks first', await now() === other && (await p.textContent('#sheet')).includes('<i>Sam') && !(await p.locator('#sheet i').count())); await p.click('[data-y]');
       ok('everything is there', await now() === was && await p.textContent('#who') === '<i>Sam' && await J(() => Lull.data.run.best) === 1200); await p.reload(); await J(() => Lull.insets(44, 20)); ok('also after closing the app', await now() === was);
-      await to(); await shot('undo'); await p.click('[data-u]'); await p.click('[data-y]'); ok('and it can be undone', await now() === other && await J(() => Lull.data.run.best) === 5 && !(await p.locator('#who').count()));
-      await to(); ok('then the button says it brings the copy back', (await p.textContent('[data-u]')).startsWith('Bring back')); await p.click('[data-u]'); await shot('redo'); await p.click('[data-y]'); ok('and it does', await now() === was); await to(); ok('and can undo again', (await p.textContent('[data-u]')).startsWith('Undo')); await p.click('[data-u]'); await p.click('[data-y]'); ok('as often as you like', await now() === other);
+      await to(); await shot('undo'); await p.click('[data-u]'); await p.waitForTimeout(400); await p.click('[data-y]'); ok('and it can be undone', await now() === other && await J(() => Lull.data.run.best) === 5 && !(await p.locator('#who').count()));
+      await to(); ok('then the button says it brings the copy back', (await p.textContent('[data-u]')).startsWith('Bring back')); await p.click('[data-u]'); await shot('redo'); await p.waitForTimeout(400); await p.click('[data-y]'); ok('and it does', await now() === was); await to(); ok('and can undo again', (await p.textContent('[data-u]')).startsWith('Undo')); await p.click('[data-u]'); await p.waitForTimeout(400); await p.click('[data-y]'); ok('as often as you like', await now() === other);
       await J(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'lull-before') throw Error('full'); s.call(this, k, v); }; }); await J(f => Lull.opened(f), file); await p.click('[data-y]'); ok('with no room nothing changes', await now() === other && (await p.textContent('#say')).includes('out of space'));
     }),
     ...[['drawing', 393, 873], ['drawing-small', 320, 568]].map(([n, w, h]) => run(n, w, h, async ({ p, J, shot, open, back }) => {
@@ -415,6 +417,26 @@ const RED = c => ((c / 13) | 0) % 2;
       await open('nono'); await p.click('[data-a=pics]'); await p.click('[data-w]'); ok('the other player only sees a number', await p.locator('#sheet .pics b').count() === 1 && !(await p.innerHTML('#sheet .pics')).includes('Kite')); await p.click('[data-i="0"]'); await p.waitForTimeout(200); await shot('play'); ok('it says who drew it', (await p.textContent('.solbar')).includes('Player 1'));
       const fill = await J(() => Lull.view.state().art.join('').split('').flatMap((c, i) => c === '.' ? [] : [i])); for (const i of fill) if (await J(i => { const g = Lull.view.state().g.flat(); return g[i] !== 1; }, i)) await stroke(i, i); await p.waitForTimeout(500); await shot('solved'); ok('uncovered', await J(() => Lull.view.state().done && !!Lull.data.nono.mine['drawn-1-1'] && !Lull.data.nono.patterns && !Object.keys(Lull.data.nono.murals).length) && (await p.textContent('.tip')).startsWith('<b>Kite, '));
       await p.click('[data-a=next]'); ok('and shown on the shelf', await p.locator('#sheet .pics svg').count() === 1);
+    })),
+    // a touch on a card stays on the card, also where a board lies behind it
+    ...[[412, 780], [320, 568]].map(([w, h]) => run('through-' + w, w, h, async ({ p, J }) => {
+      await J(() => Lull.text(1.3)); let over = 0;
+      for (const [g, n] of [['nono', 10], ['nono', 15], ['sudoku', 0], ['mines', 0], ['sol', 0]]) {
+        await J(([g, n]) => { while (Lull.back()); if (n) { Lull.data.nono.cur = null; Lull.data.nono.size = n; } Lull.start(g); }, [g, n]); await p.waitForTimeout(350); let odd = 0;
+        for (let i = 0; i < 12; i++) {
+          await J(() => document.querySelector('[data-a=hint]')?.click()); const c = p.locator('.why p'); if (!await c.waitFor({ timeout: 900 }).then(() => true, () => false)) break; await p.waitForTimeout(240);
+          const look = () => J(() => JSON.stringify(Lull.view.state(), (k, v) => ['t', 'time', 'helped'].includes(k) ? 0 : v)), was = await look(), r = await c.boundingBox();
+          for (const y of [.15, .5, .85]) { await p.touchscreen.tap(r.x + r.width * .7, r.y + r.height * y); if (await look() !== was) odd++; }
+          if (g === 'nono') over += await J(() => { const a = document.querySelector('.why').getBoundingClientRect(), b = document.querySelector('.ng').getBoundingClientRect(); return a.top < b.bottom && a.bottom > b.top ? 1 : 0; });
+          await J(() => document.querySelector('.why button')?.click()); await p.waitForTimeout(40);
+        }
+        ok(`${g} ${n || ''}: touching the card leaves the board alone`, !odd);
+      }
+      ok(`cards did lie over the board, ${over} times`, over > 2);
+      await J(() => { while (Lull.back()); Lull.data.nono.sketch = { size: 10, art: [...Array(10).keys()].map(y => '.'.repeat(y) + 'b' + '.'.repeat(9 - y)), past: [], title: '', id: 0 }; Lull.start('nono'); });
+      for (const b of ['[data-a=pics]', '#sheet [data-w]', '#sheet [data-s]', '[data-a=done]']) { await p.click(b); await p.waitForTimeout(300); }
+      const art = () => J(() => Lull.view.state().art.join()), was = await art(), r = await p.locator('.why p').boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); ok('nor does it color a drawing', await art() === was && await p.locator('.ng .glowc').count() > 0);
+      await p.locator('.why .pill').tap(); await p.waitForTimeout(150); ok('and the fix begins from what you drew', await J(() => Lull.view.state().past.length === 1 && !Nonogram.unsure(drawnFilled(Lull.view.state().art)).length));
     })),
     run('round5', 393, 873, async ({ p, J, shot, open, back }) => {
       // a tap on any card the hint lit up plays the hint
@@ -446,5 +468,14 @@ const RED = c => ((c / 13) | 0) % 2;
     }),
     run('small', 360, 640, async ({ p, J, shot, open, back }) => { for (const g of ['twos', 'blocks', 'slap', 'nono', 'sudoku', 'mines']) { await open(g); await p.waitForTimeout(150); await shot(g); ok(g + ' fits', await J(() => { const b = document.getElementById('game'), H = b.getBoundingClientRect().bottom + 1; return [...b.querySelectorAll('button,canvas,.sud,.ng,.mf,.tb')].every(e => { const r = e.getBoundingClientRect(); return !r.width || (r.top >= 0 && r.bottom <= H && r.left >= -1 && r.right <= innerWidth + 1); }); })); await J(() => { Lull.back(); if (document.getElementById('home').hidden) Lull.back(); }); } })
   ];
-  await Promise.all(jobs); ok('some job ran', ran > 0); console.log(bad ? bad + ' failed' : 'all good'); await b.close(); sv.close(); process.exit(bad ? 1 : 0);
+  await Promise.all(jobs);
+  // the second tap of a double tap does nothing to what the first one brought. By itself, because it goes by the clock
+  await run('double', 393, 873, async ({ p, J, back }) => {
+    const twice = async (sel, gap = 90) => { const r = await p.locator(sel).first().boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.touchscreen.tap(x, y); await p.waitForTimeout(gap); await p.touchscreen.tap(x, y); await p.waitForTimeout(80); }, drawn = () => J(() => Lull.data.nono.drawn.length);
+    await J(() => { Lull.data.nono.drawn = [{ id: 1, size: 5, title: 'Boat', art: ['..r..', '.rr..', 'rrrrr', '.bbb.', '.....'] }]; Lull.data.nono.drew = 1; Lull.start('nono'); }); await p.click('[data-a=pics]'); await p.waitForTimeout(400); await p.locator('#sheet [data-w]').tap(); await p.waitForTimeout(400); await p.locator('#sheet [data-i="0"]').tap(); await p.waitForTimeout(400);
+    for (const gap of [60, 150, 250]) { await twice('#sheet [data-x]', gap); ok(`a double tap of ${gap} ms on Remove it still asks`, await drawn() === 1 && await p.locator('#sheet [data-y]').count() === 1); await p.waitForTimeout(400); await p.locator('#sheet [data-b]').tap(); await p.waitForTimeout(400); await p.locator('#sheet [data-i="0"]').tap(); await p.waitForTimeout(400); }
+    await p.locator('#sheet [data-x]').tap(); await p.waitForTimeout(500); await p.locator('#sheet [data-y]').tap(); await p.waitForTimeout(400); ok('an answer after that counts', await drawn() === 0); await J(() => { while (document.getElementById('home').hidden) Lull.back(); }); await p.waitForTimeout(400);
+    for (const [g, same] of [['nono', () => !Lull.view.state().past.length], ['mines', () => !Lull.view.state().mines], ['fly', () => Lull.view.state().mode === 'ready' || Lull.view.state().paused || !Lull.view.state().path?.length], ['sol', () => !Lull.view.state().log?.length]]) { await p.locator(`[data-g=${g}]`).scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await twice(`[data-g=${g}]`); ok(`a double tap on ${g} only opens it`, await J(same)); await J(() => { while (document.getElementById('home').hidden) Lull.back(); }); }
+  });
+  ok('some job ran', ran > 0); console.log(bad ? bad + ' failed' : 'all good'); await b.close(); sv.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
