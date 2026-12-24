@@ -63,7 +63,7 @@ function minesView(el, app) {
     if (s.won || s.hit >= 0) return; if (flagging && !s.open[i]) return flag(i);
     const o = s.open[i] ? Mines.around(s, i) : Mines.open(s, i, Math.random); if (o === s) return;
     s = o; draw(); ripple(i); store(); app.sfx(s.hit >= 0 ? 'hit' : 'dig');
-    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back, s.helped === false && !s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => perch(endBox(el, t, `Cleared in ${mmss(s.t)}${unaided(s)}${app.daily ? '' : bestSay(s.t, levelStats(S, s.level).time)}`, app.daily ? 'Back to today' : 'Play again')), 700); }
+    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back || s.helped === true, s.helped === false && !s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => perch(endBox(el, t, `Cleared in ${mmss(s.t)}${unaided(s)}${app.daily ? '' : bestSay(s.t, levelStats(S, s.level).time, s.helped)}`, app.daily ? 'Back to today' : 'Play again')), 700); }
     if (s.hit >= 0) { if (!app.daily) levelStats(S, s.level).played++; app.save(); app.buzz('hit'); later(lost, 700); }
   }
   // One slip needn't end a long game: the field goes back to how it was before the tap. It can still be won, but not in a best time.

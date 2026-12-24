@@ -16,7 +16,7 @@ function goalSay(game, k, n, world) { // what to do, in words
   if (/^t\d/.test(k)) return n > 1 ? `Make ${n} tiles of ${k.slice(1)}` : `Make a ${k.slice(1)}`;
   return { join: `Join ${x} pairs in one swipe`, points: `Score ${x} points all together`,
     rows: `Clear ${x} rows all together`, combo: `Clear rows with ${n} pieces in a row`, four: times('Clear four rows at once'), three: times('Clear three rows at once'), score: `Score ${x} points in one game`,
-    slaps: `Slap ${x} piles first`, beat: n > 1 ? `Beat Bolt ${n} times` : 'Beat Bolt', sandwich: n > 1 ? `Slap ${n} sandwiches` : 'Slap a sandwich', double: `Slap ${n} doubles`, face: `Win ${n} piles with face cards or aces`, big: `Slap a pile of ${n} cards or more`, row: `Beat Bolt ${n} times in a row`, quick: `Slap ${n} piles in under 0.8 seconds` }[k];
+    slaps: `Slap ${x} piles first`, beat: n > 1 ? `Beat Bolt or a cat ${n} times` : 'Beat Bolt or a cat', sandwich: n > 1 ? `Slap ${n} sandwiches` : 'Slap a sandwich', double: `Slap ${n} doubles`, face: `Win ${n} piles with face cards or aces`, big: `Slap a pile of ${n} cards or more`, row: `Beat Bolt or a cat ${n} times in a row`, quick: `Slap ${n} piles in under 0.8 seconds` }[k];
 }
 // Never far from what a short sitting can do.
 const QUICK = [

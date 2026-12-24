@@ -10,7 +10,7 @@ function flyerView(el, app) {
   const save = app.data.fly, RACE = app.racing, rivals = RACE ? app.rivals('fly') : []; // RACE: the day of the race, or 0
   el.innerHTML = `<canvas class="full"></canvas><div class="gtop"><button data-a="home" aria-label="All games"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="gs">0</b><span class="coin" id="gx">0</span></div>
     <div class="gcard glass" id="gc"><p class="h2" id="gn">${RACE ? 'Race of the day' : FLY_WORLDS[save.world]}</p><p id="gm"></p><div class="medals" id="gd" ${RACE ? 'hidden' : ''}></div><p class="goal" id="go"></p><div class="race" id="gr"><button class="pill plain" data-race="${RACE ? '' : 1}">${RACE ? 'Fly freely' : 'Race of the day'}</button></div><div class="pick" id="gp" ${RACE ? 'hidden' : ''}>${Object.keys(FLY_WORLDS).map(k => `<button data-w="${k}" aria-label="${FLY_WORLDS[k]}" aria-pressed="${k === save.world}">${scene('fly', { fly: k })}</button>`).join('')}</div></div>`;
-  const cv = el.querySelector('canvas'), x = cv.getContext('2d'), Q = Math.max(1, Math.min(2.500, app.k * (devicePixelRatio || 1))), W = 412, H = app.h, low = H - 915, GW = 66;
+  const cv = el.querySelector('canvas'), x = cv.getContext('2d'), Q = Math.max(1, Math.min(2.500, app.k * (devicePixelRatio || 1))), W = 412, H = app.h, low = H - 915, GW = 66, TALL = RACE ? 700 : H; // the race keeps to the height every phone has
   cv.width = W * Q; cv.height = H * Q;
   const rnd = Solitaire.random(5), kind = RACE ? raceWorld(RACE) : save.world, TAU = Math.PI * 2;
   const sheet = (w, h, f) => { const c = document.createElement('canvas'); c.width = w * Q; c.height = h * Q; const g = c.getContext('2d'); g.scale(Q, Q); f(g); c.w = w; c.h = h; return c; };
@@ -97,9 +97,9 @@ function flyerView(el, app) {
   const medals = () => { q('#gd').innerHTML = FLY_MEDALS.map(([n, c, name]) => `<span class="${best >= n ? 'on' : ''}" style="--m:${c}" aria-label="${name}, ${n}${best >= n ? ', yours' : ''}"><i></i>${n}</span>`).join(''); };
   function reset() { if (RACE && mode === 'play') { rand = Solitaire.random(RACE * 16 + 9); t = dead = ticks = late = 0; path = []; const m = raceMine(save, RACE); ghosts = [...rivals.map((r, i) => ({ ...r, c: i + 1 })), ...(m.best ? [{ name: '', path: m.path, c: 0 }] : [])]; }
     made = near = blown = gust = 0; winds = []; pop = null; mark = mode === 'play' && best > 4 ? best + 1 : 0; orbs = []; got = 0; bubble = false; safe = 0; q('#gx').textContent = 0; y = 400; v = 0; gates = []; score = 0; for (let i = 0; i < 4; i++) add(430 + i * 236); q('#gs').textContent = 0; }
-  function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(H - 225, last.y + (rand() - .5) * 380)) : 420; // Further on, some gates drift up and down.
+  function add(X) { const g = gap(), last = gates[gates.length - 1], m = last ? Math.max(210, Math.min(TALL - 225, last.y + (rand() - .5) * 380)) : 420; // Further on, some gates drift up and down.
     const n = score + gates.length, drift = mode === 'play' && n > 14 && n % 3 === 0 ? Math.min(46, 16 + n * .6) : 0;
-    if (last && rand() < .62) orbs.push({ X: X - 118 + GW / 2 + (rand() - .5) * 40, y: Math.max(120, Math.min(H - 120, (last.y + m) / 2 + (rand() - .5) * 190)) });
+    if (last && rand() < .62) orbs.push({ X: X - 118 + GW / 2 + (rand() - .5) * 40, y: Math.max(120, Math.min(TALL - 120, (last.y + m) / 2 + (rand() - .5) * 190)) });
     made++;
     if (mode === 'play' && made > 7) {
       if (kind === 'sub' && made % 3 === 0) winds.push({ X: X - 158, w: 146, dir: rand() < .5 ? -1 : 1 });
@@ -110,6 +110,7 @@ function flyerView(el, app) {
   function jump() {
     run(); if (paused) { paused = false; ease = .35; q('#gc').hidden = true; v = -395; return; }
     if (mode === 'over') { const busy = t - touch < .35; touch = t; if (t - dead < .9 || busy) return; } // a last frantic tap doesn't start the next flight
+    if (mode !== 'play' && RACE && RACE !== dayNumber()) return app.race(1); // midnight has passed
     if (mode !== 'play') { mode = 'play'; reset(); q('#gc').hidden = true; picks(false); }
     if (mode === 'play') { v = -395; flap = .16; app.sfx('flap'); for (let i = 0; i < 4; i++) bits.push({ x: 96, y: y + 8, vx: -60 - Math.random() * 60, vy: 20 + Math.random() * 60, l: .5 }); }
   }
@@ -152,9 +153,12 @@ function flyerView(el, app) {
     for (const g of gates) { if (g.X > W + 20) continue; if (g.no === mark && mode !== 'demo') { x.strokeStyle = '#FFE27A'; x.lineWidth = 3; x.lineCap = 'butt'; x.setLineDash([7, 7]); x.beginPath(); x.moveTo(g.X + GW / 2, g.y - g.g / 2); x.lineTo(g.X + GW / 2, g.y + g.g / 2); x.stroke(); x.setLineDash([]); } if (kind === 'firefly') { x.drawImage(halo, g.X - 45, g.y - g.g / 2 - 100, 156, 130); x.drawImage(halo, g.X - 45, g.y + g.g / 2 - 30, 156, 130); } x.drawImage(G[0], g.X - 14, g.y - g.g / 2 - TH, GW + 28, TH); x.drawImage(G[1], g.X - 14, g.y + g.g / 2, GW + 28, TH); }
     for (const o of orbs) if (o.X < W + 30) { const k = 1 + Math.sin(t * 4 + o.y) * .07; x.drawImage(orb, o.X - 24 * k, o.y - 24 * k, 48 * k, 48 * k); }
     for (const b of bits) { x.globalAlpha = Math.min(1, b.l * 2); x.fillStyle = BIT; x.beginPath(); x.arc(b.x, b.y, 2.600, 0, TAU); x.fill(); } x.globalAlpha = 1;
-    if (RACE && mode !== 'demo') for (const g of ghosts) { // the best tries of today, flying beside you
+    const names = []; if (RACE && mode !== 'demo') for (const g of ghosts) { // the best tries of today, flying beside you
       const at = ticks / EACH, i = at | 0, over = at - (g.path.length - 1); if (over > 22 || !g.path.length) continue; const a = g.path[Math.min(i, g.path.length - 1)], b = g.path[Math.min(i + 1, g.path.length - 1)], yy = a + (b - a) * (at - i) + (over > 0 ? over * over * .9 : 0);
-      x.globalAlpha = .38 * (over > 0 ? 1 - over / 22 : 1); hero(t, yy, over > 0 ? 1.1 : Math.max(-.45, Math.min(1.1, (b - a) / 40)), 0); x.fillStyle = RACE_TINT[g.c % 6]; x.globalAlpha *= 2.2; x.font = '500 13px Jost'; x.textAlign = 'right'; x.fillText(g.name || 'Your best', 74, yy + 5); x.textAlign = 'left'; x.globalAlpha = 1;
+      x.globalAlpha = .38 * (over > 0 ? 1 - over / 22 : 1); hero(t, yy, over > 0 ? 1.1 : Math.max(-.45, Math.min(1.1, (b - a) / 40)), 0); names.push({ y: yy + 5, a: x.globalAlpha * 2.2, c: RACE_TINT[g.c % 6], s: g.name || 'Your best' }); x.globalAlpha = 1;
+    }
+    if (names.length) { // side by side ghosts, but never names on top of each other
+      names.sort((a, b) => a.y - b.y); for (let i = 1; i < names.length; i++) names[i].y = Math.max(names[i].y, names[i - 1].y + 16); x.font = '500 13px Jost'; x.textAlign = 'right'; for (const n of names) { x.globalAlpha = n.a; x.fillStyle = n.c; x.fillText(n.s, 74, n.y); } x.textAlign = 'left'; x.globalAlpha = 1;
     }
     if (safe > 0) x.globalAlpha = .45 + .35 * Math.sin(t * 26);
     hero(t, y, Math.max(-.45, Math.min(1.100, v / 620)), flap); x.globalAlpha = 1;

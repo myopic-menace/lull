@@ -133,8 +133,9 @@ function runnerView(el, app) {
     next -= 4 + sp * .75 + rand() * 5; // further apart as you speed up, so there is always time
   }
   const act = { left() { lane = Math.max(-1, lane - 1); app.sfx('lane'); }, right() { lane = Math.min(1, lane + 1); app.sfx('lane'); }, up() { if (y < floor + .05) { vy = 8.600; slide = early = 0; R.jumps++; app.sfx('jump'); } else early = .13; }, down() { early = 0; if (slide <= 0) R.slides++; slide = .62; app.sfx('slide'); if (y > floor) vy = -13; } };
-  function start() { mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = q('#gr').hidden = true; }
-  function input(a) { run(); if (paused) { paused = false; ease = .35; q('#gc').hidden = true; } if (mode === 'over') { const busy = t - touch < .35 && t - dead < 2.4; touch = t; if (t - dead > .9 && !busy) start(); return; } if (mode === 'demo') start(); act[a](); }
+  function start() { if (RACE && RACE !== dayNumber()) return app.race(1); // midnight has passed
+    mode = 'play'; reset(); q('#gc').hidden = true; q('#gp').hidden = q('#gr').hidden = true; }
+  function input(a) { run(); if (paused) { paused = false; ease = .35; q('#gc').hidden = true; } if (mode === 'over') { const busy = t - touch < .35 && t - dead < 2.4; touch = t; if (t - dead > .9 && !busy) start(); return; } if (mode === 'demo') start(); if (mode === 'play') act[a](); }
   // Counts the run and keeps a new best, also when you leave in the middle of one.
   function count() { const m = Math.floor(dist), top = m > best; if (RACE) raceKeep(save, RACE, m, path); if (top) { best = m; if (!RACE) save.best = m; } save.runs++; save.metres += m; save.gems += coins; app.save(); return top; }
     // How high the ground is under a place in the lanes, from the raised roofs.

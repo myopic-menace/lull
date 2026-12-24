@@ -1,6 +1,7 @@
 package com.ev.lull;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.content.res.Configuration;
@@ -12,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.AtomicFile;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
@@ -29,9 +31,18 @@ import android.webkit.WebViewClient;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 /** One WebView showing assets/web. Nothing is ever loaded from the network. */
@@ -43,6 +54,9 @@ public class MainActivity extends Activity {
     private WebView web;
     private boolean ready;
     private String wanted; // the game a shortcut asked for
+    private static final int COPY_OUT = 1, COPY_IN = 2, COPY_MAX = 32 << 20;
+    private int picked; // which of the two a file was chosen for
+    private Uri file;
     private int top, bottom, guardTop, guardBottom;
 
     @Override
@@ -154,7 +168,94 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    // ---- a copy of the saves, in a file the person chooses. Android's own file screen needs no permission.
+    private void choose(final int what, final String name) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                Intent in = new Intent(what == COPY_OUT ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+                if (what == COPY_OUT) in.setType("application/json").putExtra(Intent.EXTRA_TITLE, name); else in.setType("*/*");
+                try { startActivityForResult(in, what); } catch (ActivityNotFoundException e) { tell(what == COPY_OUT ? "copied(false)" : "opened(null)"); }
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int what, int result, Intent in) {
+        super.onActivityResult(what, result, in);
+        if (result != RESULT_OK || in == null || in.getData() == null || what != COPY_OUT && what != COPY_IN) return;
+        picked = what;
+        file = in.getData();
+        useFile();
+    }
+
+    /** Waits for the page: Android may have closed Lull while the file screen was open. */
+    private void useFile() {
+        if (!ready || web == null || file == null) return;
+        final Uri u = file;
+        file = null;
+        if (picked == COPY_IN) { new Thread(new Runnable() { @Override public void run() { readCopy(u); } }).start(); return; }
+        web.evaluateJavascript("window.Lull&&Lull.copy()", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(final String v) { new Thread(new Runnable() { @Override public void run() { writeCopy(u, v); } }).start(); }
+        });
+    }
+
+    private void writeCopy(Uri u, String quoted) {
+        boolean ok = false;
+        try {
+            Object text = new JSONTokener(quoted).nextValue();
+            if (text instanceof String) {
+                try (OutputStream out = getContentResolver().openOutputStream(u, "wt")) { out.write(((String) text).getBytes(StandardCharsets.UTF_8)); }
+                ok = true;
+            }
+        } catch (IOException | JSONException | RuntimeException e) { /* told below */ }
+        tell("copied(" + ok + ")");
+    }
+
+    private void readCopy(Uri u) {
+        String text = null;
+        try (InputStream in = getContentResolver().openInputStream(u)) {
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            byte[] part = new byte[16384];
+            for (int n; all.size() <= COPY_MAX && (n = in.read(part)) > 0; ) all.write(part, 0, n);
+            if (all.size() <= COPY_MAX) text = new String(all.toByteArray(), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) { /* told below */ }
+        tell("opened(" + (text == null ? "null" : JSONObject.quote(text)) + ")");
+    }
+
+    private void tell(final String call) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() { if (ready && web != null) web.evaluateJavascript("window.Lull&&Lull." + call, null); }
+        });
+    }
+
     private class Bridge {
+        /** The spare copy of the saves. The old one stays whole until the new one is safely on disk. */
+        @JavascriptInterface
+        public void keepSpare(String text) {
+            AtomicFile f = new AtomicFile(new File(getFilesDir(), "spare.json"));
+            synchronized (MainActivity.class) {
+                FileOutputStream out = null;
+                try { out = f.startWrite(); out.write(text.getBytes(StandardCharsets.UTF_8)); f.finishWrite(out); }
+                catch (IOException | RuntimeException e) { if (out != null) f.failWrite(out); }
+            }
+        }
+
+        @JavascriptInterface
+        public String spare() {
+            try { return new String(new AtomicFile(new File(getFilesDir(), "spare.json")).readFully(), StandardCharsets.UTF_8); }
+            catch (IOException | RuntimeException e) { return ""; }
+        }
+
+        @JavascriptInterface
+        public void copyOut(String name) { choose(COPY_OUT, name); }
+
+        @JavascriptInterface
+        public void copyIn() { choose(COPY_IN, null); }
+
+
         /** Vibration through the phone's own touch feedback, which needs no permission. */
         @JavascriptInterface
         public void buzz(final String kind) {
@@ -232,6 +333,7 @@ public class MainActivity extends Activity {
             ready = true;
             pushInsets();
             openWanted();
+            useFile();
         }
 
         @Override
