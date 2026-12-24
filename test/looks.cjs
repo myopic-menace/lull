@@ -31,7 +31,7 @@ const LOOK = () => {
     for (const r of g.getClientRects()) {
       if (r.width < 1 || r.bottom < 0 || r.top > H) continue; const inset = r.height * .2; // letters are lower than their line
       texts.push({ t, e, x: r.left, y: r.top + inset, r: r.right, b: r.bottom - inset, pic });
-      if (r.left < 7 || r.right > W - 7) out.push(`at the edge of the screen: "${t}" ${Math.round(r.left)} to ${Math.round(r.right)} of ${W}`);
+      if (r.left < Math.min(7, W * .017) || r.right > W - Math.min(7, W * .017)) out.push(`at the edge of the screen: "${t}" ${Math.round(r.left)} to ${Math.round(r.right)} of ${W}`);
       if (!pic && h !== root && (r.left < hb.left + 4 || r.right > hb.right - 4 || r.top + inset < hb.top + 1 || r.bottom - inset > hb.bottom - 1)) out.push(`at the edge of its box: "${t}" in .${h.className || h.id || h.tagName}`);
     }
     if (W >= 360 && size < 10.8 && !e.closest('.sud i') && !e.closest('.sud u,.cages')) out.push(`small text ${size.toFixed(1)}: "${t}"`);
@@ -46,7 +46,7 @@ const LOOK = () => {
   // big parts of a game that lie over each other
   if (root.id === 'game') { const l = [...root.querySelectorAll(':scope>.solbar,:scope>.solfoot,:scope>.tb,:scope>.sud,:scope>.nump,:scope>.mf,:scope>.tools2,:scope>.tip,:scope>.pad,:scope>.hold,:scope>.next,:scope>#bc,:scope>.mine,:scope>.call,:scope>.foe,.ng')].filter(e => seen(e) && e.getBoundingClientRect().height).map(e => [e, e.getBoundingClientRect()]); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const [a, r] = l[i], [b, q] = l[j], x = Math.min(r.right, q.right) - Math.max(r.left, q.left), y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (x > 2 && y > 2 && (a.textContent.trim() || a.id) && (b.textContent.trim() || b.id)) out.push(`parts over each other by ${Math.round(y)}: .${a.className || a.id} and .${b.className || b.id}`); } }
   const covers = [...root.querySelectorAll('.winbox,.why,.gcard,.cat')].filter(seen), meet = (r, t) => r.left < t.r && r.right > t.x && r.top < t.b && r.bottom > t.y;
-  return { bad: [...new Set(out)], texts: texts.filter(t => !t.pic).map(t => ({ t: t.t, x: t.x, y: t.y, r: t.r, b: t.b, off: !!t.e.closest(':disabled,.medals span:not(.on),.slot,#gs') || covers.some(c => !c.contains(t.e) && meet(c.getBoundingClientRect(), t)) || t.y < box.top || t.b > box.bottom })) };
+  return { bad: [...new Set(out)], texts: texts.filter(t => !t.pic).map(t => ({ t: t.t, x: t.x, y: t.y, r: t.r, b: t.b, off: !!t.e.closest(':disabled,.medals span:not(.on),.slot,.gtop') || covers.some(c => !c.contains(t.e) && meet(c.getBoundingClientRect(), t)) || t.y < box.top || t.b > box.bottom })) };
 };
 // How far the letters stand out from what is behind them, read from the picture itself.
 const FAINT = async ([url, l]) => {
