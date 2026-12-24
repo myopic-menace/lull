@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,6 +48,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().setDecorFitsSystemWindows(false);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC); // the volume keys mean the game, also while it is quiet
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#04091A"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);

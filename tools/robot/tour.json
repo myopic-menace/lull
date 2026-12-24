@@ -24,6 +24,7 @@
     { "name": "Golf", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:sol", "wait:1500", "New", "Golf", "Deal new cards"], "explore": 14 },
     { "name": "Nonogram", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:nono", "wait:1500"], "see": "Mark empty" },
     { "name": "Nonogram pictures", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:nono", "wait:1500", "Pictures"], "see": "uncovered" },
+    { "name": "How to play", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:nono", "wait:1500", "Pictures", "How to play"], "see": "Got it", "explore": 4 },
     { "name": "Nonogram murals", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:nono", "wait:1500", "Pictures", "Murals"], "see": "twelve pieces" },
     { "name": "Sudoku", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:sudoku", "wait:1500"], "see": "To go" },
     { "name": "Minesweeper", "steps": ["shell:am start -a android.intent.action.VIEW -n com.ev.lull/.MainActivity -d lull:mines", "wait:1500"], "see": "Mines left" },
