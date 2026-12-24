@@ -80,7 +80,7 @@ function hintCard(el, app, text, label, act, gone, board) {
   const away = e => { if (d.contains(e.target)) return; const at = board?.(e); d.close(); if (at) e.stopImmediatePropagation(); if (at === 'here') act(); };
   d.close = () => { if (!d.isConnected) return; d.remove(); el.removeEventListener('pointerdown', away, true); gone?.(); };
   el.addEventListener('pointerdown', away, true); d.onpointerdown = e => e.stopPropagation(); // a board goes by where you touch, so a touch on the card must not reach it
-  d.onclick = e => { if (e.target.closest('button')) { e.stopPropagation(); d.close(); act(); } };
+  d.onclick = e => { if (e.target.closest('button')) { e.stopPropagation(); d.close(); act(); app.changed(); } };
 }
 // How to play each game, with a small picture where one says it best. Opened from a [data-how] button; app.js knows the way back.
 const HOW_ART = {
