@@ -4,8 +4,6 @@
   "minutes": 16,
   "explore": 22,
   "tour": [
-    { "name": "Proof 1", "steps": ["shell:am crash com.ev.lull; sleep 3; logcat -d -b crash -t 6; pidof com.ev.lull; dumpsys activity exit-info com.ev.lull | head -c 700"], "explore": 1 },
-    { "name": "Proof 2", "steps": ["shell:su 0 kill -11 $(pidof com.ev.lull); sleep 3; logcat -d -b crash -t 6; dumpsys activity exit-info com.ev.lull | head -c 700"], "explore": 1 },
     { "name": "Settings", "steps": ["Settings"], "see": "Your numbers" },
     { "name": "Your numbers", "steps": ["Settings", "Your numbers"], "see": "Nothing yet|Solitaire", "explore": 4 },
     { "name": "Submarine flyer", "steps": ["~Three worlds to fly", "play:20"] },
