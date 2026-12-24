@@ -15,6 +15,7 @@ const STATES = {
       await J(() => localStorage.clear()).catch(() => {}); await p.goto(`http://localhost:${sv.address().port}/`); await J(() => { Lull.insets(44, 20); });
       await J(([g, s]) => { const D = Lull.data; if (g === 'sol') D.sol.kind = s; if (g === 'sudoku') D.sudoku.kind = s; if (s === 'two') D.slap.two = true; if (s === 'sketch') D.nono.sketch = { size: 10, art: Array(10).fill('rr........'), past: ['x'], title: '', id: 0 }; }, [g, s]);
       if (g === 'home') return; if (g === 'settings') return p.click('#gear'); await J(g => Lull.start(g), g); await p.waitForTimeout(g === 'run' ? 900 : 250);
+      if (s === 'sketch') for (const b of ['[data-a=pics]', '[data-w]', '#sheet [data-s]']) { await p.click(b); await p.waitForTimeout(60); }
       if (s === 'tap' || s === 'pause') { await p.touchscreen.tap(200, 420); await p.waitForTimeout(120); if (s === 'pause') await J(() => Lull.back()); }
     };
     const see = () => J(() => { const v = Lull.view?.state?.(); let st = ''; try { st = JSON.stringify(v, (k, x) => ['time', 't', 'fall', 'rest', 'wait', 'next', 'dist', 'y', 'x'].includes(k) ? 0 : x) || ''; } catch (e) { /* too deep */ } return [document.body.innerHTML.replace(/style="[^"]*"/g, '').replace(/\d+:\d\d/g, ''), document.getElementById('say').className, st.length > 2e5 ? '' : st, LullNative.n].join('|'); });

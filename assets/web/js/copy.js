@@ -2,9 +2,9 @@
 const Copy = {
   BEFORE: 'lull-before', // what was here before a copy took its place
   MINE: /^lull(-\d{1,6})?$/, // one player's saves
-  make(store, version, when) {
+  make(store, version, when, undone) {
     const saves = {}; for (let i = 0; i < store.length; i++) { const k = store.key(i); if (Copy.MINE.test(k)) saves[k] = store.getItem(k); }
-    return JSON.stringify({ lull: 1, version, when, players: store.getItem('lull-players'), saves });
+    return JSON.stringify({ lull: 1, version, when, ...(undone && { undone: 1 }), players: store.getItem('lull-players'), saves });
   },
   // What a file holds, or null when it isn't a whole copy.
   read(text) {
