@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads the robot's reports and says how it went. Exits 1 when something is wrong.
 With "unpack <log> <folder>" it takes the pictures and words back out of a run's log.
-With "soft" it exits 0 only when every problem could be the emulator being slow, so a second try is worth it."""
+With "died" it exits 0 when the robot never got to report. With "soft" it exits 0 only when every problem could be the emulator being slow, so a second try is worth it."""
 import base64, glob, io, json, os, re, sys, tarfile
 if sys.argv[1] == 'unpack':
     packed = ''.join(re.findall(r'robot-pack:(\S+)', open(sys.argv[2], encoding='utf-8', errors='replace').read()))
@@ -13,6 +13,8 @@ problems = [dict(p, mode=r['mode']) for r in reports for p in r['problems']]
 SOFT = {'missing', 'freeze', 'stuck', 'blank', 'robot'}
 if sys.argv[2:] == ['soft']:
     sys.exit(0 if problems and all(p['kind'] in SOFT for p in problems) else 1)
+if sys.argv[2:] == ['died']:
+    sys.exit(0 if any(p['kind'] == 'robot' for p in problems) else 1)
 NAMES = {'crash': 'Crashed', 'freeze': 'Froze', 'error': 'Error in the page', 'words': 'Broken words', 'blank': 'Empty screen',
          'missing': 'Screen not reached', 'stuck': 'No way back', 'robot': 'The robot itself'}
 t = ['# Robot tester: ' + ('%d problem%s' % (len(problems), 's' * (len(problems) != 1)) if problems else 'passed'), '']
