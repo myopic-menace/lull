@@ -13,7 +13,7 @@ function blocksView(el, app) {
     <button class="hold" data-a="hold" style="top:${y0 + 50}px"><span>Hold</span><canvas id="hc" width="120" height="80"></canvas></button><div class="next" style="top:${y0 + 50}px"><span>Next</span><canvas id="nc" width="360" height="80"></canvas></div>
     <canvas id="bc" width="${C * 10 * Q}" height="${C * 20 * Q}" style="position:absolute;left:${X}px;top:${Y}px;width:${C * 10}px;height:${C * 20}px;border-radius:10px"></canvas>
     <div class="pad" style="bottom:${padB}px">${[['left', 'Left'], ['right', 'Right'], ['turn', 'Turn'], ['down', 'Down'], ['drop', 'Drop']].map(a => `<button data-k="${a[0]}" aria-label="${a[1]}">${ico(a[0])}</button>`).join('')}</div>
-    <div class="gcard glass" id="gc" style="bottom:auto;top:${Y + C * 7}px"><p class="h2" id="gt"></p><p id="gm"></p><div class="row2"><button class="pill plain" data-a="fresh">Start over</button><button class="pill plain" data-a="mode">Change game</button></div></div>`;
+    <div class="gcard glass" id="gc" style="bottom:auto;top:${Y + C * 7}px"><p class="h2" id="gt"></p><p id="gm"></p><p class="goal" id="go"></p><div class="row2"><button class="pill plain" data-a="fresh">Start over</button><button class="pill plain" data-a="mode">Change game</button></div></div>`;
   el.querySelector('.solbar').style.top = y0 + 'px';
   const q = s => el.querySelector(s), x = q('#bc').getContext('2d'); x.scale(Q, Q);
   function cell(c, a, b, s, k, ghost) {
@@ -35,15 +35,18 @@ function blocksView(el, app) {
     const put = (k, v) => { const d = q('#' + k); if (d) d.textContent = v; };
     put('sc', g.score.toLocaleString()); put('ln', M === 'sprint' ? Math.max(0, 40 - g.lines) : g.lines); put('lv', g.level); put('tm', clock(M === 'rush' ? Math.ceil(Blocks.RUSH - g.time) : g.time)); if (M === 'dig') put('dg', g.rubble()); put('bs', RACE ? (G[M] ? clock(G[M]) : 'None') : M === 'rush' ? Math.max(G.rush, g.score).toLocaleString() : Math.max(G.calm, g.lines)); small(q('#hc'), g.held ? [g.held] : []); q('#hc').style.opacity = g.canHold ? 1 : .4; small(q('#nc'), g.queue.slice(0, 3));
   }
-  const store = () => { G.cur = g.over ? null : g; if (M === 'classic') G.best = Math.max(G.best, g.score); if (M === 'rush') G.rush = Math.max(G.rush, g.score); if (M === 'calm') G.calm = Math.max(G.calm, g.lines); app.save(); };
+  let left = false; // the game on the table was put aside for another
+  const store = () => { if (left) return; G.cur = g.over ? null : g; if (M === 'classic') G.best = Math.max(G.best, g.score); if (M === 'rush') G.rush = Math.max(G.rush, g.score); if (M === 'calm') G.calm = Math.max(G.calm, g.lines); app.save(); };
+  const started = () => !g.over && (g.score || g.lines || g.time > 0);
   function card() {
-    const begun = g.score || g.lines || g.time > 0;
+    const begun = started(); q('#go').innerHTML = app.goalLine('blocks') + app.quickLine('blocks');
     q('#gt').textContent = g.won ? { sprint: 'Forty lines', dig: 'Dug out', rush: 'Time’s up' }[M] : g.over ? 'Game over' : begun ? 'Paused' : BLOCK_MODES.find(m => m[0] === M)[1];
     q('#gm').textContent = g.won && RACE ? `Done in ${clock(g.time)}${!wasTime || g.time < wasTime ? ', your best yet' : ''}. Tap to go again` : g.over && RACE ? `${M === 'dig' ? `${g.rubble()} rows` : `${40 - g.lines} lines`} to go. Tap to try again` : g.over ? `${g.score.toLocaleString()} points${g.score && M !== 'calm' && g.score > was ? ', your best yet' : ''}. Tap to go again` : begun ? 'Tap to go on' : 'Tap to play'; q('[data-a=fresh]').hidden = g.over || !begun; perch(q('#gc'), begun ? .5 : 0); q('#gc').hidden = false;
   }
   const old = () => [M === 'rush' ? G.rush : G.best, RACE ? G[M] : 0]; let [was, wasTime] = old(), late = 0, lv = g.level;
   function landed(r) {
-    if (!r) return; G.lines += r.length; if (r.length && M === 'classic' && g.level > lv && !g.note) g.note = `Level ${g.level}`; lv = g.level; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place', r.length);
+    if (!r) return; G.lines += r.length; if (r.length && M === 'classic' && g.level > lv && !g.note) g.note = `Level ${g.level}`; lv = g.level;
+    if (r.length && app.did('blocks', { rows: r.length, [{ 3: 'three', 4: 'four' }[r.length]]: 1, combo: g.combo, score: g.score })) g.note = 'Goal done'; if (g.note) { word = { s: g.note, t: 1.1, y: Math.max(4, Math.min(18, (r[0] ?? 12) - 1)) }; g.note = ''; } app.sfx(r.length ? 'clear' : 'place', r.length);
     if (r.length) { flash = { rows: r, t: .22 }; app.buzz('tap'); }
     if (g.over) { paused = true; soft = false; late = performance.now(); G.games++; app.sfx(g.won ? 'win' : 'hit'); app.buzz(g.won ? 'win' : 'hit'); if (g.won && RACE) G[M] = Math.min(G[M] || 1e9, g.time); store(); card(); }
   }
@@ -70,11 +73,13 @@ function blocksView(el, app) {
   el.onpointerup = el.onpointercancel = e => { if (held[e.pointerId] === 'down') soft = false; if (repBy === e.pointerId) letGo(); delete held[e.pointerId]; };
   el.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'hold' && !paused && g.hold()) { app.sfx('turn'); if (g.over || g.note) landed([]); } if (a === 'fresh') { store(); fresh(); } if (a === 'mode') modes(); };
   function modes(mode = M, start = G.start) { // nothing changes until Start
-    const best = { classic: G.best && `Best ${G.best.toLocaleString()}`, sprint: G.sprint && `Best ${clock(G.sprint)}`, calm: G.calm && `Most lines ${G.calm}`, dig: G.dig && `Best ${clock(G.dig)}`, rush: G.rush && `Best ${G.rush.toLocaleString()}` };
+    const best = { classic: G.best && `Best ${G.best.toLocaleString()}`, sprint: G.sprint && `Best ${clock(G.sprint)}`, calm: G.calm && `Most lines ${G.calm.toLocaleString()}`, dig: G.dig && `Best ${clock(G.dig)}`, rush: G.rush && `Best ${G.rush.toLocaleString()}` };
+    const waits = mode === M ? started() : G.kept[mode]; // each way to play keeps its own game
     app.sheet(`<h2 class="h2">Falling Blocks</h2><div role="radiogroup">${BLOCK_MODES.map(([k, t, d]) => `<button class="line" role="radio" data-m="${k}" aria-checked="${k === mode}"><span><b>${t}</b><small>${d}${best[k] ? '. ' + best[k] : ''}</small></span><i class="dot"></i></button>`).join('')}</div>
-      ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}<button class="pill wide" data-n="1">Start</button>${howRow('blocks')}`, e => {
+      ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Start over</button>' : '<button class="pill wide" data-n="new">Start</button>'}${howRow('blocks')}`, e => {
       const m = e.target.closest('[data-m]')?.dataset.m, l = e.target.closest('[data-l]')?.dataset.l; if (m || l) { app.sfx('tap'); modes(m || mode, l ? +l : start); }
-      if (e.target.closest('[data-n]')) { app.closeSheet(); store(); g.over = true; G.cur = null; G.mode = mode; G.start = start; app.redraw(); }
+      const n = e.target.closest('[data-n]')?.dataset.n; if (!n) return; app.closeSheet(); if (n === 'go' && mode === M) return;
+      store(); left = true; if (mode !== M && started()) G.kept[M] = G.cur; G.cur = n === 'go' ? G.kept[mode] : null; delete G.kept[mode]; G.mode = mode; G.start = start; app.save(); app.redraw();
     });
   }
   draw(); hud(); card(); run();

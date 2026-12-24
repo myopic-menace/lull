@@ -14,7 +14,7 @@ function solitaireView(el, app) {
   let past = [], s, cur, timers = [];
   const later = (f, ms) => timers.push(setTimeout(f, ms));
   const pick = () => app.daily ? dailyDeal(app.daily) : SOL_KINDS[kind](app, geo).pick(opts);
-  const newGame = () => ({ ...pick(), log: [], t: 0, done: false });
+  const newGame = () => ({ ...pick(), log: [], t: 0, helped: false, done: false });
   cur = box.cur = box.cur || newGame();
   const K = SOL_KINDS[kind](app, geo, cur), S = K.S, W = K.W, H = K.H;
   const apply = (o, m) => m ? S.move(o, m[0], m[1], m[2]) : K.stock?.(o);
@@ -69,7 +69,7 @@ function solitaireView(el, app) {
   let hintT;
   function clearHint() { clearTimeout(hintT); tbl.querySelectorAll('.glow').forEach(e => e.classList.remove('glow')); }
   function hint() {
-    clearHint();
+    clearHint(); cur.helped = true;
     const h = K.hint(s); if (!h) return app.say(past.length ? 'Nothing left to play here. Undo may help' : 'Nothing obvious left to play');
     if (h.lost) app.say('No way to win found from here. Undo may help');
     if (h.draw) (s.s.length ? cards[s.s[s.s.length - 1]] : slotEl.s).classList.add('glow');
@@ -92,7 +92,7 @@ function solitaireView(el, app) {
     if (first) {
       cur.done = true;
       if (app.daily) note = app.dailyWon(cur.t); else {
-        const g = stats(K.statKey(cur)); g.played++; g.won++; g.row++; g.bestRow = Math.max(g.bestRow, g.row);
+        const g = stats(K.statKey(cur)); g.played++; g.won++; if (cur.helped === false) g.clean = (g.clean || 0) + 1; g.row++; g.bestRow = Math.max(g.bestRow, g.row);
         if (!g.time || cur.t < g.time) { if (g.time) note = 'Your fastest win'; g.time = cur.t; }
         if (K.points && s.score > (g.points || 0)) { if (g.points) note = 'Your best score'; g.points = s.score; }
         if (!g.moves || s.moves < g.moves) { if (g.moves && !note) note = 'Your fewest moves'; g.moves = s.moves; }
@@ -100,7 +100,7 @@ function solitaireView(el, app) {
       app.save(); app.sfx('win'); app.buzz('win');
     }
     q('[data-a=undo]').disabled = true; if (app.daily) q('[data-a=over]').disabled = true; q('.finish').hidden = true;
-    const show = () => perch(endBox(el, note || 'You won', `${K.points ? s.score.toLocaleString() + ' points' : s.moves + ' moves'} in ${mmss(cur.t)}${app.daily ? '' : bestSay(cur.t, stats(K.statKey(cur)).time)}`, app.daily ? 'Back to today' : 'Play again'));
+    const show = () => perch(endBox(el, note || 'You won', `${K.points ? s.score.toLocaleString() + ' points' : s.moves + ' moves'} in ${mmss(cur.t)}${unaided(cur)}${app.daily ? '' : bestSay(cur.t, stats(K.statKey(cur)).time)}`, app.daily ? 'Back to today' : 'Play again'));
     if (!first) { cards.forEach(d => { d.style.visibility = 'hidden'; }); return show(); }
     if (FINE) return later(show, 400);
     later(() => toss(show), 420);

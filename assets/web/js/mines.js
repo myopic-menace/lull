@@ -5,8 +5,8 @@ const MINE_ART = {
 };
 const MINE_LEVELS = [['easy', 'Easy', '8 by 10, 10 mines'], ['medium', 'Medium', '10 by 16, 26 mines'], ['hard', 'Hard', '12 by 20, 46 mines'], ['expert', 'Expert', '16 by 30, 99 mines. Move around on it'], ['giant', 'Giant', '24 by 40, 190 mines. Bring some tea']];
 function minesView(el, app) {
-  const S = app.data.mines, box = app.slot(S), blank = l => ({ ...Mines.blank(l), t: 0 });
-  const dawn = () => { const r = dailyRandom(app.daily, 'mines'); return { ...Mines.open(Mines.blank('medium'), 75, r), t: 0 }; }; // today's field starts open, so it is the same for everyone
+  const S = app.data.mines, box = app.slot(S), blank = l => ({ ...Mines.blank(l), t: 0, helped: false });
+  const dawn = () => { const r = dailyRandom(app.daily, 'mines'); return { ...Mines.open(Mines.blank('medium'), 75, r), t: 0, helped: false }; }; // today's field starts open, so it is the same for everyone
   let s = box.cur && (app.daily || !box.cur.won) ? { ...box.cur, near: Mines.blank(box.cur.level).near } : app.daily ? { ...dawn(), t: box.cur?.t || 0 } : blank(S.level), flagging = false, left = false, timers = [], p = null, was = [], glide = 0;
   const top = barTop(app) + 58, room = footTop(app) - top - 46, W = s.w, big = Mines.BIG.includes(s.level), whole = Math.min(390 / W, room / s.h); // whole: a square's size when all of the field fits
   let c = big ? 37 : whole; const w = big ? 412 : c * W, h = big ? room : c * s.h, y = top + Math.max(0, (room - h) * .4);
@@ -63,7 +63,7 @@ function minesView(el, app) {
     if (s.won || s.hit >= 0) return; if (flagging && !s.open[i]) return flag(i);
     const o = s.open[i] ? Mines.around(s, i) : Mines.open(s, i, Math.random); if (o === s) return;
     s = o; draw(); ripple(i); store(); app.sfx(s.hit >= 0 ? 'hit' : 'dig');
-    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => perch(endBox(el, t, `Cleared in ${mmss(s.t)}${app.daily ? '' : bestSay(s.t, levelStats(S, s.level).time)}`, app.daily ? 'Back to today' : 'Play again')), 700); }
+    if (s.won) { const t = app.daily ? app.dailyWon(s.t) : levelWon(S, s.level, s.t, s.back, s.helped === false && !s.back); app.save(); app.sfx('win'); app.buzz('win'); later(() => perch(endBox(el, t, `Cleared in ${mmss(s.t)}${unaided(s)}${app.daily ? '' : bestSay(s.t, levelStats(S, s.level).time)}`, app.daily ? 'Back to today' : 'Play again')), 700); }
     if (s.hit >= 0) { if (!app.daily) levelStats(S, s.level).played++; app.save(); app.buzz('hit'); later(lost, 700); }
   }
   // One slip needn't end a long game: the field goes back to how it was before the tap. It can still be won, but not in a best time.
@@ -78,7 +78,7 @@ function minesView(el, app) {
   el.onpointercancel = () => { clearTimeout(p?.t); p = null; };
   function start(l) { if (app.daily) { left = true; const t = s.t; if (s.won) return app.today(); box.cur = { ...dawn(), t }; delete box.cur.near; app.save(); return app.redraw(); } if (s.mines && !s.won && s.hit < 0) levelStats(S, s.level).played++; left = true; S.level = l; S.cur = null; app.save(); app.redraw(); }
   function hint() {
-    if (s.won || s.hit >= 0) return; if (!s.mines) return app.say('Tap anywhere to begin');
+    if (s.won || s.hit >= 0) return; if (!s.mines) return app.say('Tap anywhere to begin'); s = { ...s, helped: true }; store();
     let i = s.flag.findIndex((f, j) => f && !s.mines[j]), t = 'There’s no mine under this flag.', by = [], mine = false, label = 'Take it away';
     if (i < 0) {
       const f = Mines.reason(s), l = [...f.safe.filter(x => !s.open[x]), ...f.mine.filter(x => !s.flag[x])].sort((a, b) => (s.mines[a] - s.mines[b]) || f.from[a].length - f.from[b].length); if (!l.length) return;

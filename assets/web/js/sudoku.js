@@ -38,7 +38,7 @@ function sudokuWhy(x) {
 }
 function sudokuView(el, app) {
   const S = app.data.sudoku, box = app.slot(S), NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-  function fresh(level, kind = 'classic') { const p = Sudoku.make(level, app.daily ? dailyRandom(app.daily, 'sudoku') : Math.random, kind); if (!app.daily) { S.level = level; S.kind = kind; } box.cur = { level, ...(kind === 'classic' ? {} : { kind }), ...(p.cages ? { cages: p.cages } : {}), puzzle: p.puzzle, answer: p.answer, g: p.puzzle.slice(), notes: {}, past: [], sel: p.puzzle.indexOf(0), t: 0, done: false }; app.save(); }
+  function fresh(level, kind = 'classic') { const p = Sudoku.make(level, app.daily ? dailyRandom(app.daily, 'sudoku') : Math.random, kind); if (!app.daily) { S.level = level; S.kind = kind; } box.cur = { level, ...(kind === 'classic' ? {} : { kind }), ...(p.cages ? { cages: p.cages } : {}), puzzle: p.puzzle, answer: p.answer, g: p.puzzle.slice(), notes: {}, past: [], sel: p.puzzle.indexOf(0), t: 0, helped: false, done: false }; app.save(); }
   if (!box.cur) app.daily ? fresh(dailyLevel(app.daily)) : fresh(S.level, S.kind);
   const G = box.cur, R = Sudoku.of(G), KIND = SUDOKU_KINDS.find(k => k[0] === (G.kind || 'classic')), first = new Set((G.cages || []).map(k => k.c[0])), top = barTop(app) + 58, room = footTop(app) - top - 386, tall = Math.min(78, (room - 52) / 3), grid = tall >= 46;
   let pen = false, lock = 0, why = null; // lock: a number held down on the keys, so that every square you tap gets it
@@ -66,16 +66,16 @@ function sudokuView(el, app) {
   function after(i) {
     if (i >= 0) shine(i);
     draw(); app.save();
-    if (!G.done && G.g.every((v, i) => v === G.answer[i])) { G.done = true; const t = app.daily ? app.dailyWon(G.t) : levelWon(S, sudokuKey(G.level, G.kind), G.t); app.save(); draw(); app.sfx('win'); app.buzz('win'); setTimeout(() => { if (el.contains(cells[0])) won(t); }, 1000); }
+    if (!G.done && G.g.every((v, i) => v === G.answer[i])) { G.done = true; const t = app.daily ? app.dailyWon(G.t) : levelWon(S, sudokuKey(G.level, G.kind), G.t, false, G.helped === false); app.save(); draw(); app.sfx('win'); app.buzz('win'); setTimeout(() => { if (el.contains(cells[0])) won(t); }, 1000); }
   }
-  const won = t => perch(endBox(el, t, `Solved in ${mmss(G.t)}${app.daily ? '' : bestSay(G.t, levelStats(S, sudokuKey(G.level, G.kind)).time)}`, app.daily ? 'Back to today' : 'New puzzle'));
+  const won = t => perch(endBox(el, t, `Solved in ${mmss(G.t)}${unaided(G)}${app.daily ? '' : bestSay(G.t, levelStats(S, sudokuKey(G.level, G.kind)).time)}`, app.daily ? 'Back to today' : 'New puzzle'));
   function put(v) {
     const i = G.sel; if (G.puzzle[i] || G.done || (pen && v && G.g[i])) return app.sfx('no'); if (!v && !G.g[i] && !G.notes[i]?.length) return;
     keep(); if (pen && v) { const l = G.notes[i] || []; G.notes[i] = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; } else write(i, G.g[i] === v ? 0 : v);
     after(pen ? -1 : i); app.sfx(G.g[i] && R.clashes(G.g).includes(i) ? 'no' : 'mark');
   }
   function hint() {
-    if (G.done) return;
+    if (G.done) return; G.helped = true;
     const wrong = G.g.findIndex((x, i) => x && x !== G.answer[i]); if (wrong >= 0) { G.sel = wrong; lock = 0; why = { i: wrong, set: new Set() }; draw(); app.sfx('no');
       return hintCard(el, app, 'This number is wrong.', 'Clear it', () => { keep(); G.g[wrong] = 0; app.sfx('mark'); after(-1); }, () => { why = null; draw(); }); }
     const x = R.explain(G.g), i = x ? x.i : G.g[G.sel] ? G.g.indexOf(0) : G.sel, v = x ? x.v : G.answer[i];
