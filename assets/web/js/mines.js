@@ -86,7 +86,7 @@ function minesView(el, app) {
       t = by.length > 1 ? `Look at the marked ${n[0]} and ${n[1]} together. The mines they share leave this square ${mine ? 'with a mine' : 'safe'}.` : mine ? `The marked ${n[0]} has just enough closed squares left for its mines, so this is one.` : `The marked ${n[0]} already has all its mines, so this square is safe.`;
     }
     bring(i); cells[i].classList.add('glowc'); by.forEach(j => cells[j].classList.add('show')); app.sfx('point');
-    hintCard(el, app, t, label, () => { if (mine || s.flag[i]) flag(i); else { const was = flagging; flagging = false; tap(i); flagging = was; draw(); } }, () => { cells[i].classList.remove('glowc'); by.forEach(j => cells[j].classList.remove('show')); });
+    hintCard(el, app, t, label, () => { if (mine || s.flag[i]) flag(i); else { const was = flagging; flagging = false; tap(i); flagging = was; draw(); } }, () => { cells[i].classList.remove('glowc'); by.forEach(j => cells[j].classList.remove('show')); }, e => { const at = e.target.closest('[data-c]')?.dataset.c; return at === undefined ? '' : +at === i ? 'here' : 'off'; });
   }
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;

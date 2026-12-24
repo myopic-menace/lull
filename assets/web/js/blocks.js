@@ -31,9 +31,9 @@ function blocksView(el, app) {
   }
   let shown = '';
   function hud() {
-    const n = [g.score, g.held, g.queue.slice(0, 3), g.lines, TIMED ? Math.floor(g.time) : 0].join(); if (n === shown) return; shown = n;
+    const n = [g.score, g.held, g.canHold, g.queue.slice(0, 3), g.lines, TIMED ? Math.floor(g.time) : 0].join(); if (n === shown) return; shown = n;
     const put = (k, v) => { const d = q('#' + k); if (d) d.textContent = v; };
-    put('sc', g.score.toLocaleString()); put('ln', M === 'sprint' ? Math.max(0, 40 - g.lines) : g.lines); put('lv', g.level); put('tm', clock(M === 'rush' ? Math.ceil(Blocks.RUSH - g.time) : g.time)); if (M === 'dig') put('dg', g.rubble()); put('bs', RACE ? (G[M] ? clock(G[M]) : 'None') : M === 'rush' ? Math.max(G.rush, g.score).toLocaleString() : Math.max(G.calm, g.lines)); small(q('#hc'), g.held ? [g.held] : []); small(q('#nc'), g.queue.slice(0, 3));
+    put('sc', g.score.toLocaleString()); put('ln', M === 'sprint' ? Math.max(0, 40 - g.lines) : g.lines); put('lv', g.level); put('tm', clock(M === 'rush' ? Math.ceil(Blocks.RUSH - g.time) : g.time)); if (M === 'dig') put('dg', g.rubble()); put('bs', RACE ? (G[M] ? clock(G[M]) : 'None') : M === 'rush' ? Math.max(G.rush, g.score).toLocaleString() : Math.max(G.calm, g.lines)); small(q('#hc'), g.held ? [g.held] : []); q('#hc').style.opacity = g.canHold ? 1 : .4; small(q('#nc'), g.queue.slice(0, 3));
   }
   const store = () => { G.cur = g.over ? null : g; if (M === 'classic') G.best = Math.max(G.best, g.score); if (M === 'rush') G.rush = Math.max(G.rush, g.score); if (M === 'calm') G.calm = Math.max(G.calm, g.lines); app.save(); };
   function card() {

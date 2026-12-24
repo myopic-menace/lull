@@ -24,7 +24,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     return data;
   }
   const data = load(Players.slot(who.now)); // always this same object: another player's saves are put into it
-  let where = 'home', view = null, top = 0, bottom = 0, k = 1, sayT, onSheet = null;
+  let homeAt = 0, where = 'home', view = null, top = 0, bottom = 0, k = 1, sayT, onSheet = null, onUp = null, viaGear = false; // onUp: the sheet that back goes to
   const keep = (key, o) => { try { localStorage.setItem(key, JSON.stringify(o)); return true; } catch (e) { return false; /* storage is full */ } };
   const save = () => keep(Players.slot(who.now), data);
   const sfx = n => { if (data.sound) Sound.play(n); };
@@ -45,10 +45,10 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     $('home').innerHTML = `<svg class="bd" viewBox="0 0 412 470" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${nightFair()}</svg><div class="hb" style="padding-top:${Math.max(top, 24) + 18}px;padding-bottom:${bottom + 28}px"><header><h1 class="h1">Lull</h1>${several() ? `<button id="who" aria-label="${esc(player().name)} is playing. Change player"><span>${esc(player().name)}</span></button>` : ''}<button id="gear" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5"/></svg></button></header>
       ${Object.entries(TILES).map(([t, l]) => `<h2 class="h2">${t}</h2><div class="g2">${l.map((g, i) => `<button data-g="${g[0]}" class="gt glass"><span class="gp">${scene(g[0], { fly: data.fly.world, hero: data.run.hero }, i === l.length - 1 && i % 2 === 0)}</span><b>${g[1]}</b><small>${g[2]}</small></button>`).join('')}</div>`).join('')}</div>`;
   }
-  $('home').onclick = e => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) { sfx('tap'); if (g === 'today') daily(); else open(g); } if (e.target.closest('#gear')) settings(); if (e.target.closest('#who')) { sfx('tap'); players(); } };
+  $('home').onclick = e => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) { sfx('tap'); if (g === 'today') daily(); else open(g); } if (e.target.closest('#gear')) settings(); if (e.target.closest('#who')) { sfx('tap'); viaGear = false; players(); } };
   function settings() {
     const row = (n, t, d) => `<button class="line" role="switch" data-o="${n}" aria-checked="${data[n]}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`;
-    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, tiles, wings and footsteps')}${row('buzz', 'Vibration', 'When you crash or win')}<button class="line" data-n="1"><span><b>Your numbers</b><small>Wins, best times and records in every game</small></span>${ico('right')}</button><button class="line" data-p="1"><span><b>Players</b><small>${several() ? `${esc(player().name)} is playing` : 'Separate scores and saved games for someone else'}</small></span>${ico('right')}</button><p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } if (e.target.closest('[data-n]')) { sfx('tap'); numbers(); } if (e.target.closest('[data-p]')) { sfx('tap'); players(); } });
+    sheet(`<h2 class="h2">Settings</h2>${row('sound', 'Sound', 'Cards, tiles, wings and footsteps')}${row('buzz', 'Vibration', 'When you crash or win')}<button class="line" data-n="1"><span><b>Your numbers</b><small>Wins, best times and records in every game</small></span>${ico('right')}</button><button class="line" data-p="1"><span><b>Players</b><small>${several() ? `${esc(player().name)} is playing` : 'Separate scores and saved games for someone else'}</small></span>${ico('right')}</button><p class="ver">Lull ${window.LullNative?.version?.() || ''}</p>`, e => { const o = e.target.closest('[data-o]')?.dataset.o; if (o) { data[o] = !data[o]; save(); sfx('tap'); settings(); } if (e.target.closest('[data-n]')) { sfx('tap'); numbers(); } if (e.target.closest('[data-p]')) { sfx('tap'); viaGear = true; players(); } });
   }
   // Players: each has saves of their own. Only ever opened from the opening screen, so no game is running.
   function become(next, gone) { // the list as it will be, and who leaves it. False if the phone has no room to write it down
@@ -65,23 +65,28 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
       const w = +e.target.closest('[data-w]')?.dataset.w, ed = +e.target.closest('[data-e]')?.dataset.e;
       if (w) { sfx('tap'); if (w === who.now) return closeSheet(); if (become({ ...who, now: w })) { closeSheet(); say(`${player().name} is playing`); } }
       if (ed) { sfx('tap'); naming(who.list.find(p => p.id === ed)); } if (e.target.closest('[data-n]')) { sfx('tap'); naming(); }
-    });
+    }, viaGear ? { up: settings } : {});
   }
   function naming(p) { // at the top of the screen, clear of the keyboard
     say('');
     sheet(`<h2 class="h2">${p ? 'Change player' : 'New player'}</h2><form><input class="name" aria-label="Name" placeholder="Name" value="${p ? esc(p.name) : ''}" maxlength="${Players.LONG}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><button class="pill wide" data-n="1">${p ? 'Save' : 'Start playing'}</button></form>${p && p.id !== 1 ? '<button class="pill plain wide" data-r="1">Remove player</button>' : ''}`, e => {
       if (e.target.closest('[data-n]')) { const t = $('sheet').querySelector('input').value; sfx('tap'); if (p) { if (become(Players.rename(who, p.id, t))) players(); } else if (become(Players.add(who, t))) { closeSheet(); say(`${player().name} is playing`); } }
       if (e.target.closest('[data-r]')) { sfx('tap'); removing(p); }
-    }, true); if (!p) $('sheet').querySelector('input').focus();
+    }, { high: true, up: players }); if (!p) $('sheet').querySelector('input').focus();
   }
   function removing(p) {
     sheet(`<h2 class="h2">Remove ${esc(p.name)}?</h2><p>Their scores and saved games will be gone for good.</p><button class="pill wide" data-n="1">Keep</button><button class="pill plain wide" data-r="1">Remove</button>`, e => {
       if (e.target.closest('[data-n]')) { sfx('tap'); players(); }
       if (e.target.closest('[data-r]') && become(Players.remove(who, p.id), p.id)) { sfx('tap'); players(); say(`${p.name} is removed`); }
-    });
+    }, { up: players });
   }
   function numbers() {
-    sheet(`<h2 class="h2">Your numbers</h2>${allNumbers(data).map(([t, l]) => `<section class="tally"><h3>${t}</h3>${l.map(([k, v]) => `<p><span>${k}</span><b>${v}</b></p>`).join('')}</section>`).join('')}`);
+    sheet(`<h2 class="h2">Your numbers</h2>${several() ? `<button class="line" data-b="1"><span><b>Side by side</b><small>Who holds each record on this phone</small></span>${ico('right')}</button>` : ''}${allNumbers(data).map(([t, l]) => `<section class="tally"><h3>${t}</h3>${l.map(([k, v]) => `<p><span>${k}</span><b>${v}</b></p>`).join('')}</section>`).join('')}`, e => { if (e.target.closest('[data-b]')) { sfx('tap'); compare(); } }, { up: settings });
+  }
+  // Every player's best at each thing, the best first. The others' saves are only read.
+  function compare() {
+    const l = sideBySide(who.list.map(p => [p.name, p.id === who.now ? data : load(Players.slot(p.id))]));
+    sheet(`<h2 class="h2">Side by side</h2>${l.map(([t, rows]) => `<section class="tally"><h3>${t}</h3>${rows.map(([name, v]) => `<p><span>${esc(name)}</span><b>${v}</b></p>`).join('')}</section>`).join('') || '<p class="rules">Play a game and it shows up here.</p>'}`, null, { up: numbers });
   }
   // Today's puzzles, and those of the days before. Their games are kept apart from your own. Only a puzzle solved on its own day counts for the row.
   function daily(day = dayNumber(), month = dayDate(day).toISOString().slice(0, 7)) {
@@ -100,9 +105,9 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   }
 
   // ---- sheets
-  function sheet(html, click, high) { // another sheet starts at its top. The same one, drawn again, stays where it was
-    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; $('sheet').classList.toggle('high', !!high); d.style.paddingTop = high ? Math.max(top, 20) + 24 + 'px' : ''; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; d.style.paddingBottom = (high ? 0 : bottom) + 22 + 'px'; onSheet = click; }
-  const closeSheet = () => { $('sheet').hidden = true; onSheet = null; };
+  function sheet(html, click, { high, up } = {}) { // another sheet starts at its top. The same one, drawn again, stays where it was
+    const d = $('sheet').firstElementChild, was = !$('sheet').hidden && d.querySelector('.h2')?.textContent; $('sheet').hidden = false; $('sheet').classList.toggle('high', !!high); d.style.paddingTop = high ? Math.max(top, 20) + 24 + 'px' : ''; d.innerHTML = html; if (was !== d.querySelector('.h2')?.textContent) d.scrollTop = 0; d.style.paddingBottom = (high ? 0 : bottom) + 22 + 'px'; onSheet = click; onUp = up || null; }
+  const closeSheet = () => { $('sheet').hidden = true; onSheet = onUp = null; };
   $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); else onSheet?.(e); };
   $('sheet').onsubmit = e => e.preventDefault(); // the keyboard's own button taps the main one
 
@@ -117,10 +122,11 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
     dailyWon(t) { const l = data.daily[app.daily === dayNumber() ? 'done' : 'late'], d = l[app.daily] = l[app.daily] || {}, all = Object.keys(d).length; d[where] = d[where] ? Math.min(d[where], t) : t || 1; return all === 3 && Object.keys(d).length === 4 ? 'All four done' : 'Puzzle solved'; },
     save, sfx, buzz, say, sheet, closeSheet, sheetOpen: () => !$('sheet').hidden, home: goHome, guard, guardBoard, redraw: () => show(where) };
   function show(g) {
+    if (where === 'home') homeAt = $('home').scrollTop;
     view?.stop(); view = null; where = g; guard(0, 0);
     const box = $('game'); box.hidden = g === 'home'; $('home').hidden = g !== 'home';
     window.LullNative?.play?.(g === 'fly' || g === 'run');
-    if (g === 'home') { $('around').hidden = true; box.innerHTML = ''; home(); return; }
+    if (g === 'home') { $('around').hidden = true; box.innerHTML = ''; home(); $('home').scrollTop = homeAt; return; } // where you left it
     const w = innerWidth, h = innerHeight; k = Math.min(w / 412, h / 700);
     Object.assign(app, { k, h: Math.round(h / k), top: top / k, bottom: bottom / k });
     const aside = w > 412 * k + 2; $('around').hidden = !aside; $('around').className = g === 'fly' ? data.fly.world : g;
@@ -136,12 +142,12 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const need3D = () => three = three || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/three.min.js'; s.onload = ok; s.onerror = e => { three = null; no(e); }; document.body.append(s); });
   let asked = 0;
   function open(g, day = 0) { const n = ++asked; app.daily = day; if (g === 'run') need3D().then(() => { if (n === asked && $('sheet').hidden) show('run'); }, () => say('This game couldn’t open')); else show(g); } // unless you went elsewhere while it loaded
-  function goHome() { closeSheet(); say(''); app.daily = 0; $('home').scrollTop = 0; show('home'); }
+  function goHome() { closeSheet(); say(''); app.daily = 0; show('home'); }
 
   // ---- called from Android, and when the screen changes
   window.Lull = {
     insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) { closeSheet(); show(where); } },
-    back() { if (!$('sheet').hidden) { closeSheet(); return true; } if (where === 'home') return false; if (view?.pause?.()) return true; goHome(); return true; },
+    back() { if (!$('sheet').hidden) { if (onUp) { sfx('tap'); onUp(); } else closeSheet(); return true; } if (where === 'home') return false; const why = $('game').querySelector('.why'); if (why) { why.close(); return true; } if (view?.pause?.()) return true; goHome(); return true; },
     start(g) { if (g !== 'today' && !Object.hasOwn(GAMES, g)) return; closeSheet(); if (where === g && !app.daily) return; if (g === 'today') { goHome(); daily(); } else open(g); }, // from a shortcut on the app icon
     sleep() { view?.pause?.(); save(); Sound.sleep(); },
     get view() { return view; }, data, open
@@ -150,6 +156,14 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   let size = innerWidth + 'x' + innerHeight;
   addEventListener('resize', () => { const n = innerWidth + 'x' + innerHeight; if (n === size) return; size = n; if (where !== 'home') { closeSheet(); show(where); } });
   addEventListener('contextmenu', e => e.preventDefault());
+  // Hold Undo to go back through many moves.
+  let again, held = false; const letGo = () => { clearTimeout(again); };
+  $('game').addEventListener('pointerdown', e => {
+    letGo(); held = false; const b = e.target.closest('[data-a=undo]'); if (!b) return;
+    const next = () => { if (!b.isConnected || b.disabled || !$('sheet').hidden) return; held = true; b.click(); again = setTimeout(next, 110); }; again = setTimeout(next, 420);
+  });
+  for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, letGo);
+  $('game').addEventListener('click', e => { if (held && e.isTrusted) { held = false; e.stopPropagation(); } }, true); // letting go is not one more
   show('home');
   (window.requestIdleCallback || setTimeout)(() => need3D().catch(() => {})); // ready before it is wanted
 }

@@ -69,7 +69,7 @@ function nonogramView(el, app) {
     glow(true); app.sfx(h ? 'point' : 'no');
     hintCard(el, app, h ? nonoWhy(h) : 'This square is wrong.', h ? (h.v === 1 ? 'Fill' : 'Mark') + (show.length > 1 ? ' them' : ' it') : 'Clear it', () => {
       keep(); show.forEach(i => { G.g[(i / N) | 0][i % N] = h ? h.v : 0; }); app.sfx(h?.v === 1 ? 'mark' : 'slip'); after(h?.v === 1);
-    }, () => glow(false));
+    }, () => glow(false), e => { const at = !e.target.closest('button') && hit(e); return !at ? '' : show.includes(at[1] * N + at[0]) ? 'here' : 'off'; });
   }
   function murals() { // each solved piece shows its part, and a finished mural its name
     return `<div class="murals">${Pictures.MURALS.map((m, i) => `<section ${found(m) === 12 ? `data-m="${m}"` : ''} class="${found(m) === 12 ? 'all' : ''}"><div>${pieces(m).map(p => `<button data-c="${p.key}" class="${G.key === p.key && !G.done ? 'on' : ''}" aria-label="Mural ${i + 1}, piece ${p.piece + 1}${S.murals[p.key] ? ', found' : ''}">${S.murals[p.key] ? pictureArt(p) : `<b>${p.piece + 1}</b>`}</button>`).join('')}</div><b>${found(m) === 12 ? m : `Mural ${i + 1}`}</b><small>${found(m) === 12 ? 'Tap to see it large' : `${found(m)} of 12 pieces`}</small></section>`).join('')}</div>`;
@@ -78,7 +78,7 @@ function nonogramView(el, app) {
     const l = pieces(m);
     app.sheet(`<h2 class="h2">${m}</h2><div class="murals big"><section class="all"><div>${l.map(p => `<button data-c="${p.key}" aria-label="Piece ${p.piece + 1}">${pictureArt(p)}</button>`).join('')}</div></section></div><p class="rules">All twelve pieces in ${mmss(l.reduce((t, p) => t + S.murals[p.key], 0))}. Tap a piece to play it again.</p><button class="pill wide" data-b="1">Back to the murals</button>`, e => {
       const c = e.target.closest('[data-c]')?.dataset.c; if (c) { app.closeSheet(); begin(Pictures.PIECES.find(o => o.key === c)); app.redraw(); } if (e.target.closest('[data-b]')) { app.sfx('tap'); pictures('mural'); }
-    });
+    }, { up: () => pictures('mural') });
   }
   function pictures(tab = G.mural ? 'mural' : S.size) {
     const l = Pictures.LIST.filter(p => p.size === S.size);

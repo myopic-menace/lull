@@ -12,7 +12,9 @@
       Lamp: '.yy yyy ..n ..n .nn', Beetle: 'k.k .gg kgg .gg k.k',
       Ring: '.bb ..b .yy y.. .yy', Ghostling: '.ww wKw www www w.w',
       Flag: 'nrrr. nrrrr nrrr. n.... n....', Bird: '.bb.. okb.. .bbbb .bbbb ..o..',
-      Sprout: 'gg. ggg .gg ..g ..g'
+      Sprout: 'gg. ggg .gg ..g ..g',
+      'Little crown': '..y y.y yyy yyy yyy', 'Candy cane': '.rwr. .w.w. .r... .w... .r...',
+      'Little fish': '..bb. b.bbb bbbkb b.bbb ..bb.', Spade: '..k .kk kkk ..k .kk'
     },
     10: {
       Mushroom: '...rrrr... ..rrWrrr.. .rWrrrrWr. rrrrWrrrrr rrWrrrrWrr rrrrrrrrrr ...cccc... ...cccc... ...cccc... gggccccggg',
@@ -61,7 +63,14 @@
       'T-shirt': '.bb.. bbbb. bbbbb bbbbb b.bbb ..bby ..bbb ..bbb ..bbb ..bbb', 'Wizard hat': '....p ....p ...pp ...pp ..pyp ..ppp .pppy .yyyy ppppp ppppp',
       Balloon: '..rrr .rwrrrrrr. .rwrrrrrr. .rrrr .rrrr ..rrr ...rr ....r ....n ....n', Gem: '..bbb .bSbb bSSbb bbbbb .bbbb .bbbb ..bbb ...bb ...bb ....b',
       Padlock: '..sss .ss.. .s... .s... yyyyy yyyyy yyyyK yyyyK yyyyy yyyyy', Magnet: 'sss.. sss.. rrr.. rrr.. rrr.. rrr.. rrrr. rrrrr .rrrr ..rrr',
-      Television: 'k.... kk... .kk.. kkkkk kBBBB kBsBB kBBBB kBBBB kkkkk .kk..', 'Little alien': '..ggg .gggg ggggg gKKgg gKKKg ggKKg .gggg .gggg ..gKK ...gg'
+      Television: 'k.... kk... .kk.. kkkkk kBBBB kBsBB kBBBB kBBBB kkkkk .kk..', 'Little alien': '..ggg .gggg ggggg gKKgg gKKKg ggKKg .gggg .gggg ..gKK ...gg',
+      Popcorn: '...ww .wyww wwwyw wywww rrrrr .rwrw .rwrw .rwrw ..wrw ..wrr', Lollipop: '..pppppp.. .pwwwwwwp. .pwppppwp. .pwpwwpwp. .pwpwpppp. .pwpwwwwp. ..pppppp.. ....ss.... ....ss.... ....ss....',
+      Kite: '....ry.... ...rryy... ..rrryyy.. .rrrryyyy. .bbbbgggg. ..bbbggg.. ...bbgg... ....bg.... ....n..... .....n....', Banana: '.......nn. .......yy. ......yyy. ......yyy. .....yyyy. ....yyyyy. n.yyyyyy.. yyyyyyyy.. .yyyyyy... ...yyy....',
+      'Fried egg': '...wwww... .wwwwwww.. .wwyyyyww. wwyywyywww wwyyyyyyww wwyyyyyyw. .wwyyyyww. .wwwwwwwww ...wwwwww. ....www...', Mitten: '..rrrr.... .rrrrrr... .rwrwrr... .rrrrrr.rr .rwrwrrrrr .rrrrrrrrr .rrrrrrrr. .rrrrrrr.. .wwwwww... .wwwwww...',
+      Train: '.s........ ..s...rrrr .kk...rBBr .kk...rBBr .bbbbbbrrr bbbbbbbrrr bbbybbbrrr bbbbbbbrrr .kk.kk.kk. .kk.kk.kk.', Cheese: '........yy ......yyyy ....yyyyyy ..yyyyyyyy yyyyyyyyyy yyOOyyyyyy yyOOyyyOyy yyyyyyyyyy yyyyOyyyyy yyyyyyyyyy',
+      'Rain boot': '...bbbbb.. ...bbbbb.. ...ssssb.. ...bbbbb.. ...bbbbb.. ...bbbbb.. .bbbbbbb.. bbbbbbbbb. bbbbbbbbb. kkkkkk.kk.', Avocado: '...gg ..ggc .ggcc .gccc ggcnn gcnnn gcnnn gccnn .gccc ..ggg',
+      Guitar: '........kk .......nnk ......nn.. .....nn... .oooon.... ooooooo... ookkooo... ookkooo... oooooo.... .oooo.....', Dice: 'wwwww wKKww wKKww wwwww wwwwK wwwwK wwwww wKKww wKKww wwwww',
+      'Paint palette': '...nnnnn.. ..nrrnbbn. .nnrrnbbnn nnnnnnnnnn nyynnnnggn nyynnnnggn nnnnnnnnnn .nnvvn..nn ..nvvn..n. ...nnnnn..'
     },
     15: {
       Fox: 'o....... oo...... owo..... owwo..oo owwooooo oooooooo oooooooo ooKKoooo ooKKoooo wooooooo wwwooooo wwwwwooo ..wwwwoK ...wwwKK .....www',
@@ -87,7 +96,12 @@
       Hedgehog: '.....nnn ...nnKnn ..nKnnnn .nnnnKnK .nKnnnnn nnnnKccc nnKncccc nnnccccc nKncKKcc nnncKKcc .nnccccc .nnccccv ..nncccc ...ccccc ..oo.ccc', Raccoon: 'kk...... ksk..... kssksss. .sssssss .sswwsss .swwwwss sskkkwws skkwkkws skkkkkww sskkkwww .swwwwww ..wwwwkk ...wwwwk ....wwww .....www',
       Astronaut: '.....www ....wwww ....wBBB ....wBsB ....wBBB .....www ..wwwwww .www.www .ww.wrBr ww..wwww kk..wwww ....wwww ....www. ....www. ...kkkk.', Rainbow: '.....rrr ...rrrrr ..rrrOOO .rrrOOOO .rrOOOyy rrrOOyyy rrOOyyGG rrOOyGGb rrOOyGbb rrOOyGb. rrOyyGb. wrwwyGww wwwwwwww wwwwwwww .wwwwww.',
       'Christmas tree': '.......y ......yy .......g ......gg .....grg ....gggg ...ggygg .....ggg ....grgg ...ggggb ..ggyggg .ggggggr gggrgggg ......nn .....rrr', 'Piggy bank': 'vv...vvv vvvvvvvv .vPvvvvv ..vvvvvv .vvvvvvv .vvkvvvv vvvkvvvv vvvvvPPP vvvvPPkP vvvvPPPP .vvvvPPP .vvvvvvv ..vvvvvv ..vvv.vv ..kk....',
-      'Hot cocoa': '...w....w...... ....w....w..... ...w....w...... ..nnnwwwnnnn... .bbbbbbbbbbb... .bbbbbbbbbbbbb. .bbwbbbwbbb..bb .bwwwbwwwbb...b .bbwbbbwbbb...b .bbbbbbbbbb..bb .bbbbbbbbbbbbb. .bbbbbbbbbbb... ..bbbbbbbbb.... sssssssssssss.. .sssssssssss...'
+      'Hot cocoa': '...w....w...... ....w....w..... ...w....w...... ..nnnwwwnnnn... .bbbbbbbbbbb... .bbbbbbbbbbbbb. .bbwbbbwbbb..bb .bwwwbwwwbb...b .bbwbbbwbbb...b .bbbbbbbbbb..bb .bbbbbbbbbbbbb. .bbbbbbbbbbb... ..bbbbbbbbb.... sssssssssssss.. .sssssssssss...',
+      Tiger: '.ooo.... oovvo.oo ovvooook oooooook .oookooo .kkooook ooookkoo ookkykoo kkookkoo oooowwoo .kkwwwvv .oowwwwv ..owwwkk ...wwwww .....www', Campfire: '.......o .......o ......oo ...o..oo ...o.ooo ...ooooy ..oooyyy ..ooyyyy ..ooyyww ..oyyyww ...oyyww ....oyyy nn..nnnn .nnnnnnn nn....nn',
+      Toucan: '...kkkkk....... ..kkkkkkk...... .kkwwkkkooooo.. .kwbkwkooooooo. .kwwwwkoooooooo .kkwwwk.oo.oroo .kkwwwk.....orr .kkwwkk......kk kkkkkkk........ kkkkkkkk....... kkkkkkkk....... .kkkkkkk....... nnnnnnnnnnnnnnn ..kk.yy........ ..kk...........', Windmill: 'ww...... www..... .www...r ..www.rr ...wwwrr ....wwrr .....wkk ....wwrr ...wwwcc ..www.cc .www..cc www...cc ww...ccc ggggcckk gggggggg',
+      Violin: '.......n ......nn .......k ......kk .......k .......k .....onk ....oook ....oook .....ook ...ooook ..ooKook ..oookkk ..ooKooo ...ooooo', Corgi: 'oo...... ooo..... ovoo.... ovvooooo ovvoooow ooooooww .oooooww .ookkoww .ookkoww ooooowww ooowwwwk .owwwwkk .wwwwwwk ..wwwwvv ....wwwv',
+      Peacock: '....gggg ..ggbggg .ggbybgb .gbygggy gggbgggb gbgggbgg bybgbygb gbgggggb gggbggbb .gbygbkb .ggbgbbo ...ggbbb ...gbbbb .....bbb .....o.o', 'Cuckoo clock': '.......g .....gnn ...gnnnn .gnnnnkk gnnnnnky ..nnnnkk ..nnwwww ..nwwwwk ..nwwwwk ..nwwwww ..nnwwww ..gnnnnn ...ggnng ....s..s ....o..o',
+      Lobster: '.rr..... rrrr...r rr.rr..r rrrrr.rr .rrr..kr ..rr.rrr ...rrrrr .rr.rrrr ...rrrrr .rrr.rrr ....rrrr ..rr.rrr .....rrr ....rrrr ...rrr.r', 'Viking ship': '.......n .wwwwwww .rrrrrrr .wwwwwww .rrrrrrr .wwwwwww .rrrrrrr .......n nn.....n n......n nn.....n .nrynryn .nnnnnnn ..nnnnnn bbbbbbbb'
     }
   };
   const tint = (c, pal) => pal ? pal.split(' ')[c.toLowerCase().charCodeAt(0) - 97] : COLOR[c.toLowerCase()], filled = c => c >= 'a' && c <= 'z' || c === '#';

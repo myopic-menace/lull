@@ -32,16 +32,32 @@ function allNumbers(d) {
   add('Rat Slap', [d.slap.won + d.slap.lost ? ['Against Bolt', `${n(d.slap.won)} won, ${n(d.slap.lost)} lost`] : null, some(d.slap.bestRow, 'Best streak'), some(d.slap.fast, 'Fastest slap', (d.slap.fast / 1000).toFixed(2) + ' s')]);
   return out.length ? out : [['Nothing yet', [['Play a game and it shows up here', '']]]];
 }
+// The records worth comparing between players: [what, the number behind it, how it reads]. A time is better when it is lower.
+function records(d) {
+  const n = x => x.toLocaleString(), sum = o => Object.values(o).reduce((a, g) => a + (g.won || 0), 0), time = t => mmss(Math.floor(t)), b = d.blocks;
+  return [
+    ['Longest row of daily puzzles', dailyRow(d.daily.done, dayNumber()).best, x => `${x} ${x === 1 ? 'day' : 'days'}`], ...Object.entries(FLY_WORLDS).map(([k, t]) => [t, d.fly.best[k], n]), ['Rooftop Dash', d.run.best, x => n(x) + ' m'],
+    ['2048', d.twos.best, n], ['2048, 3 by 3', d.twos.boards[3]?.best, n], ['2048, 5 by 5', d.twos.boards[5]?.best, n],
+    ['Falling Blocks', b.best, n], ['Falling Blocks, two minutes', b.rush, n], ['Falling Blocks, forty lines', b.sprint, time, true], ['Falling Blocks, dig out', b.dig, time, true],
+    ['Fastest slap', d.slap.fast, x => (x / 1000).toFixed(2) + ' s', true], ['Solitaire games won', sum(d.sol.stats), n], ['Nonogram pictures', Object.keys(d.nono.solved).length, n], ['Mural pieces', Object.keys(d.nono.murals).length, n], ['Sudokus solved', sum(d.sudoku.stats), n], ['Minefields cleared', sum(d.mines.stats), n]
+  ];
+}
+// all: [[name, saved data]]. A record nobody has yet stays off the page.
+function sideBySide(all) {
+  const lists = all.map(([, d]) => records(d));
+  return lists[0].flatMap(([t, , say, low], i) => { const rows = all.map(([name], j) => [name, lists[j][i][1] || 0]).sort((a, b) => !a[1] - !b[1] || (low ? a[1] - b[1] : b[1] - a[1])); return rows[0][1] ? [[t, rows.map(([name, v]) => [name, v ? say(v) : 'Not yet'])]] : []; });
+}
 function endBox(el, title, text, label = 'Play again', other = '') { // other: [what it does, its words], a second button
   el.querySelector('.winbox')?.remove();
   const d = document.createElement('div'); d.className = 'winbox glass'; d.innerHTML = `<p class="h2">${title}</p><p>${text}</p><button class="pill" data-a="again">${label}</button>${other ? `<button class="pill plain" data-a="${other[0]}">${other[1]}</button>` : ''}`; el.append(d);
 }
 // Says why, over the bottom of the screen. The button does it for you; a tap anywhere else puts the card away.
-function hintCard(el, app, text, label, act, gone) {
+// board: says of a tap whether it is on the bright squares ('here', which does it too), elsewhere on the board ('off', which only puts the card away) or neither.
+function hintCard(el, app, text, label, act, gone, board) {
   el.querySelector('.why')?.close(); const d = document.createElement('div'); d.className = 'why glass'; d.style.bottom = footGap(app) + 76 + 'px'; d.innerHTML = `<p>${text}</p>${label ? `<button class="pill">${label}</button>` : ''}`; el.append(d);
   const hide = [...el.querySelectorAll('.glowc,.show')].some(x => { const a = x.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom; });
   if (hide) { d.style.bottom = 'auto'; d.style.top = app.top + 84 + 'px'; }
-  const away = e => { if (!d.contains(e.target)) d.close(); };
+  const away = e => { if (d.contains(e.target)) return; const at = board?.(e); d.close(); if (at) e.stopImmediatePropagation(); if (at === 'here') act(); };
   d.close = () => { if (!d.isConnected) return; d.remove(); el.removeEventListener('pointerdown', away, true); gone?.(); };
   el.addEventListener('pointerdown', away, true); d.onclick = e => { if (e.target.closest('button')) { e.stopPropagation(); d.close(); act(); } };
 }

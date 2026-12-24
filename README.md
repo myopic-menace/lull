@@ -3,15 +3,16 @@
 Small games for a spare moment, and Solitaire. Android, offline, no ads, no permissions.
 
 - **Five minutes:** a one-tap flyer with three worlds that each play a little differently, goals, medals and bubbles; Rooftop Dash, a three-lane runner (fox or robot) with gaps, raised roofs, magnets, shields and goals; 2048 on three boards; Falling Blocks as classic, forty lines, two minutes, dig out or calm; Rat Slap against Bolt (who can learn your speed) or for two on one phone
-- **Sit down:** Solitaire as Klondike, FreeCell, Spider, TriPeaks, Pyramid, Yukon or Golf, with hints that lead to a win; Nonogram with 145 pictures, six murals in twelve pieces each, and endless patterns; Sudoku in three kinds (classic, diagonal and sums) and four levels, and Minesweeper in five sizes without guessing. Hints say why
+- **Sit down:** Solitaire as Klondike, FreeCell, Spider, TriPeaks, Pyramid, Yukon or Golf, with hints that lead to a win; Nonogram with 172 pictures, eight murals in twelve pieces each, and endless patterns; Sudoku in three kinds (classic, diagonal and sums) and four levels, and Minesweeper in five sizes without guessing. Hints say why
 - **Today's puzzles:** one Solitaire, Nonogram, Sudoku and Minesweeper a day, picked by the date, with a calendar of the days before. **Your numbers** in Settings has every record.
-- **Players** in Settings: up to six people on one phone, each with their own scores, saved games and settings. With one player nothing about it shows on the opening screen.
+- **Players** in Settings: up to six people on one phone, each with their own scores, saved games and settings. With one player nothing about it shows on the opening screen. With more, **Side by side** in Your numbers compares everyone's records.
 
 ## Code
 - `src/` one Activity with a WebView. `assets/web/` is the whole app, plain JavaScript with no build step.
 - `js/app.js` saving, screens, sheets. `js/rules/` the rules of each game, with no screen code.
 - `js/solitaire.js` the card table; `js/solitaire-kinds.js` what is different in each kind (TriPeaks and Pyramid share `js/rules/peaks.js`). `js/daily.js` today's puzzles. A game asks `app.slot(...)` where it is kept, so a daily never touches your own game.
 - `js/flyer.js`, `js/runner.js`, `js/twos.js`, `js/blocks.js`, `js/ratslap.js`, `js/nonogram.js`, `js/sudoku.js`, `js/mines.js` the screens. A game is drawn 412 units wide and scaled to the phone.
+- A sheet that opens from another one gives `sheet(...)` an `up`, so back returns to it. In the flyer and the runner the arrow and Android back both pause first, then leave.
 - A new screen must be leavable: `test/ui.cjs` taps the back button and uses Android back in every game.
 - Shortcuts on the app icon are in `res/xml/shortcuts.xml`; each sends `lull:<game>` to `Lull.start`.
 - `js/bits.js` what the board games share: top bar, bottom bar, clock, end box, new game sheet.
