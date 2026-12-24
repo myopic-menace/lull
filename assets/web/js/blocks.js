@@ -39,7 +39,7 @@ function blocksView(el, app) {
   function card() {
     const begun = g.score || g.lines || g.time > 0;
     q('#gt').textContent = g.won ? { sprint: 'Forty lines', dig: 'Dug out', rush: 'Time’s up' }[M] : g.over ? 'Game over' : begun ? 'Paused' : BLOCK_MODES.find(m => m[0] === M)[1];
-    q('#gm').textContent = g.won && RACE ? `Done in ${clock(g.time)}${!wasTime || g.time < wasTime ? ', your best yet' : ''}. Tap to go again` : g.over && RACE ? `${M === 'dig' ? `${g.rubble()} rows` : `${40 - g.lines} lines`} to go. Tap to try again` : g.over ? `${g.score.toLocaleString()} points${g.score && M !== 'calm' && g.score > was ? ', your best yet' : ''}. Tap to go again` : begun ? 'Tap to go on' : 'Tap to play'; q('[data-a=fresh]').hidden = g.over || !begun; q('#gc').hidden = false;
+    q('#gm').textContent = g.won && RACE ? `Done in ${clock(g.time)}${!wasTime || g.time < wasTime ? ', your best yet' : ''}. Tap to go again` : g.over && RACE ? `${M === 'dig' ? `${g.rubble()} rows` : `${40 - g.lines} lines`} to go. Tap to try again` : g.over ? `${g.score.toLocaleString()} points${g.score && M !== 'calm' && g.score > was ? ', your best yet' : ''}. Tap to go again` : begun ? 'Tap to go on' : 'Tap to play'; q('[data-a=fresh]').hidden = g.over || !begun; perch(q('#gc'), begun ? .5 : 0); q('#gc').hidden = false;
   }
   const old = () => [M === 'rush' ? G.rush : G.best, RACE ? G[M] : 0]; let [was, wasTime] = old(), late = 0, lv = g.level;
   function landed(r) {
@@ -62,7 +62,7 @@ function blocksView(el, app) {
   // Two thumbs can be down at once: remember which button each finger holds.
   const held = {}; let rep, repBy = null; const letGo = () => { clearTimeout(rep); clearInterval(rep); repBy = null; };
   el.onpointerdown = e => {
-    if (e.target.closest('[data-a]') || wake()) return;
+    if (e.target.closest('[data-a],[data-cat]') || wake()) return;
     const k = e.target.closest('[data-k]')?.dataset.k || (e.target.id === 'bc' ? (unit(el, e)[0] < 206 ? 'back' : 'turn') : ''); if (!k) return;
     held[e.pointerId] = k; act[k]();
     if (k === 'left' || k === 'right') { letGo(); repBy = e.pointerId; rep = setTimeout(() => { rep = setInterval(() => { if (!paused) act[k](); }, 45); }, 190); }

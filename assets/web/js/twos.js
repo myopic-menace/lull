@@ -7,7 +7,7 @@ function twosView(el, app) {
   const r = Math.random, GAP = 9, CELL = (389 - GAP * (N + 1)) / N;
   if (!G.cur) { G.cur = Twos.start(r, N); G.past = []; }
   const y = barTop(app) + 54, top = y + Math.max(8, (footTop(app) - y - 389 - 40) * .42);
-  el.innerHTML = `${topBar(app, [['sc', '', 'Score'], ['bs', '', 'Best'], ['tp', '', 'Top tile']])}<div class="tb" style="top:${top}px;--c:${CELL}px">${[...Array(N * N)].map((_, i) => `<i style="left:${GAP + (i % N) * (CELL + GAP)}px;top:${GAP + ((i / N) | 0) * (CELL + GAP)}px"></i>`).join('')}<div id="tt"></div></div><p class="tip" style="top:${top + 407}px">Swipe to slide the tiles</p>${footBar(app, [['new', 'new', 'New'], ['size', 'grid', 'Board'], ['undo', 'undo', 'Undo']])}`;
+  el.innerHTML = `${topBar(app, [['sc', '', 'Score'], ['bs', '', 'Best'], ['tp', '', 'Top tile']])}<div class="tb" style="top:${top}px;--c:${CELL}px">${[...Array(N * N)].map((_, i) => `<i style="left:${GAP + (i % N) * (CELL + GAP)}px;top:${GAP + ((i / N) | 0) * (CELL + GAP)}px"></i>`).join('')}<div id="tt"></div><span id="cat"></span></div><p class="tip" style="top:${top + 407}px">Swipe to slide the tiles</p>${footBar(app, [['new', 'new', 'New'], ['size', 'grid', 'Board'], ['undo', 'undo', 'Undo']])}`;
   const q = x => el.querySelector(x), box = q('#tt'), dom = {};
   const pos = at => `translate(${GAP + (at % N) * (CELL + GAP)}px,${GAP + ((at / N) | 0) * (CELL + GAP)}px)`;
   function tile(t, cls) { const d = document.createElement('div'), [bg, fg] = TWOS_COL[t.v] || TWOS_COL[16384]; d.className = 'tl ' + cls; d.dataset.v = t.v; d.style.transform = pos(t.at); d.innerHTML = `<b style="background:${bg};color:${fg};font-size:${(([40, 40, 36, 30, 25][String(t.v).length - 1] || 22) * CELL / 86).toFixed(1)}px">${t.v}</b>`; box.append(d); return d; }
@@ -23,6 +23,7 @@ function twosView(el, app) {
     gone.forEach(g => { const d = old[g.id]; if (d) { delete old[g.id]; d.style.transform = pos(g.at); setTimeout(() => d.remove(), 130); } });
     Object.values(old).forEach(d => d.remove());
     G.best = Math.max(G.best, G.cur.score); G.top = Math.max(G.top || 0, Twos.top(G.cur)); S.top = Math.max(S.top, G.top); q('#sc').textContent = G.cur.score.toLocaleString(); q('#bs').textContent = G.best.toLocaleString(); q('#tp').textContent = Twos.top(G.cur); q('[data-a=undo]').disabled = !G.past.length;
+    const high = Twos.top(G.cur) >= (N === 3 ? 128 : 512); if (high && top - barTop(app) > 96 && !q('#cat').firstChild) q('#cat').innerHTML = CATS.svg(CATS.ofDay(dayNumber()), 'perch'); else if (!high) q('#cat').innerHTML = ''; // one moves in when you get far
     if (Twos.stuck(G.cur)) endBox(el, 'No moves left', `${G.cur.score.toLocaleString()} points${G.beat && G.cur.score > G.beat ? ', your best yet' : ''}. Highest tile ${Twos.top(G.cur).toLocaleString()}`); else q('.winbox')?.remove();
   }
   const keep = () => { G.past.push(G.cur); if (G.past.length > 20) G.past.shift(); };

@@ -49,8 +49,10 @@ function sideBySide(all) {
 }
 function endBox(el, title, text, label = 'Play again', other = '') { // other: [what it does, its words], a second button
   el.querySelector('.winbox')?.remove();
-  const d = document.createElement('div'); d.className = 'winbox glass'; d.innerHTML = `<p class="h2">${title}</p><p>${text}</p><button class="pill" data-a="again">${label}</button>${other ? `<button class="pill plain" data-a="${other[0]}">${other[1]}</button>` : ''}`; el.append(d);
+  const d = document.createElement('div'); d.className = 'winbox glass'; d.innerHTML = `<p class="h2">${title}</p><p>${text}</p><button class="pill" data-a="again">${label}</button>${other ? `<button class="pill plain" data-a="${other[0]}">${other[1]}</button>` : ''}`; el.append(d); return d;
 }
+// Now and then one of the cats sits on top of a card. It takes no room, and only a tap on the cat itself is for the cat.
+const perch = (d, odds = .6) => { d.querySelector('.cat')?.remove(); if (Math.random() < odds) d.insertAdjacentHTML('beforeend', CATS.svg(CATS.any(), 'perch')); };
 // Says why, over the bottom of the screen. The button does it for you; a tap anywhere else puts the card away.
 // board: says of a tap whether it is on the bright squares ('here', which does it too), elsewhere on the board ('off', which only puts the card away) or neither.
 function hintCard(el, app, text, label, act, gone, board) {
