@@ -24,6 +24,7 @@
     { "name": "Nonogram murals", "steps": ["Nonogram", "Pictures", "Murals"], "see": "twelve pieces" },
     { "name": "Sudoku", "steps": ["Sudoku"], "see": "To go" },
     { "name": "Minesweeper", "steps": ["Minesweeper"], "see": "Mines left" },
-    { "name": "Today's puzzles", "steps": ["Today’s puzzles"], "see": "Days in a row" }
+    { "name": "Today's puzzles", "steps": ["Today’s puzzles"], "see": "Days in a row" },
+    { "name": "Proof that it notices", "steps": ["shell:log -p i -t chromium '[INFO:CONSOLE(12)] \"Uncaught TypeError: made up\", source: file:///x.js (12)'", "wait:1500", "shell:am crash com.ev.lull", "wait:3000"], "explore": 1 }
   ]
 }
