@@ -2,6 +2,7 @@
 const BLOCK_COL = { I: '#7FE8E0', O: '#FFE08A', T: '#D7A8F2', S: '#8FE3A8', Z: '#FF9BA8', J: '#8FA8FF', L: '#FFB37F', G: '#6A739C' }; // G: rubble
 const nightSky = h => { const r = Solitaire.random(4); return `<svg class="full" viewBox="0 0 412 ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="ns" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0A0F2E"/><stop offset=".6" stop-color="#1F2559"/><stop offset="1" stop-color="#4B2F78"/></linearGradient></defs><rect width="412" height="${h}" fill="url(#ns)"/>${[...Array(90)].map(() => `<circle cx="${(r() * 412).toFixed(1)}" cy="${(r() * h).toFixed(1)}" r="${(.5 + r()).toFixed(1)}" fill="#fff" opacity="${(.2 + r() * .6).toFixed(2)}"/>`).join('')}</svg>`; };
 const BLOCK_MODES = [['classic', 'Classic', 'Every ten lines it gets faster'], ['sprint', 'Forty lines', 'As fast as you can'], ['rush', 'Two minutes', 'As many points as you can'], ['dig', 'Dig out', 'Clear ten rows of rubble, as fast as you can'], ['calm', 'Calm', 'One slow pace, and it never ends']];
+const blocksBest = G => ({ classic: G.best && `Best ${G.best.toLocaleString()}`, sprint: G.sprint && `Best ${mmss(Math.floor(G.sprint))}`, calm: G.calm && `Most lines ${G.calm.toLocaleString()}`, dig: G.dig && `Best ${mmss(Math.floor(G.dig))}`, rush: G.rush && `Best ${G.rush.toLocaleString()}` });
 function blocksView(el, app) {
   const G = app.data.blocks, y0 = Math.max(app.top, 20) + 2, padH = 84, padB = app.bottom + 18, Y = y0 + 116;
   const C = Math.min(34, Math.floor((app.h - Y - padB - padH - 14) / 20)), X = (412 - C * 10) / 2, Q = 2;
@@ -33,7 +34,7 @@ function blocksView(el, app) {
   function hud() {
     const n = [g.score, g.held, g.canHold, g.queue.slice(0, 3), g.lines, TIMED ? Math.floor(g.time) : 0].join(); if (n === shown) return; shown = n;
     const put = (k, v) => { const d = q('#' + k); if (d) d.textContent = v; };
-    put('sc', g.score.toLocaleString()); put('ln', M === 'sprint' ? Math.max(0, 40 - g.lines) : g.lines); put('lv', g.level); put('tm', clock(M === 'rush' ? Math.ceil(Blocks.RUSH - g.time) : g.time)); if (M === 'dig') put('dg', g.rubble()); put('bs', RACE ? (G[M] ? clock(G[M]) : 'None') : M === 'rush' ? Math.max(G.rush, g.score).toLocaleString() : Math.max(G.calm, g.lines)); small(q('#hc'), g.held ? [g.held] : []); q('#hc').style.opacity = g.canHold ? 1 : .4; small(q('#nc'), g.queue.slice(0, 3));
+    put('sc', g.score.toLocaleString()); put('ln', M === 'sprint' ? Math.max(0, 40 - g.lines) : g.lines.toLocaleString()); put('lv', g.level); put('tm', clock(M === 'rush' ? Math.ceil(Blocks.RUSH - g.time) : g.time)); if (M === 'dig') put('dg', g.rubble()); put('bs', RACE ? (G[M] ? clock(G[M]) : 'None') : M === 'rush' ? Math.max(G.rush, g.score).toLocaleString() : Math.max(G.calm, g.lines).toLocaleString()); small(q('#hc'), g.held ? [g.held] : []); q('#hc').style.opacity = g.canHold ? 1 : .4; small(q('#nc'), g.queue.slice(0, 3));
   }
   let left = false; // the game on the table was put aside for another
   const store = () => { if (left) return; G.cur = g.over ? null : g; if (M === 'classic') G.best = Math.max(G.best, g.score); if (M === 'rush') G.rush = Math.max(G.rush, g.score); if (M === 'calm') G.calm = Math.max(G.calm, g.lines); app.save(); };
@@ -41,7 +42,7 @@ function blocksView(el, app) {
   function card() {
     const begun = started(); q('#go').innerHTML = app.goalLine('blocks') + app.quickLine('blocks');
     q('#gt').textContent = g.won ? { sprint: 'Forty lines', dig: 'Dug out', rush: 'Time’s up' }[M] : g.over ? 'Game over' : begun ? 'Paused' : BLOCK_MODES.find(m => m[0] === M)[1];
-    q('#gm').textContent = g.won && RACE ? `Done in ${clock(g.time)}${!wasTime || g.time < wasTime ? ', your best yet' : ''}. Tap to go again` : g.over && RACE ? `${M === 'dig' ? `${g.rubble()} rows` : `${40 - g.lines} lines`} to go. Tap to try again` : g.over ? `${g.score.toLocaleString()} points${g.score && M !== 'calm' && g.score > was ? ', your best yet' : ''}. Tap to go again` : begun ? 'Tap to go on' : 'Tap to play'; q('[data-a=fresh]').hidden = g.over || !begun; perch(q('#gc'), begun ? .5 : 0); q('#gc').hidden = false;
+    q('#gm').textContent = g.won && RACE ? `Done in ${clock(g.time)}${!wasTime || g.time < wasTime ? ', your best yet' : ''}. Tap to go again` : g.over && RACE ? `${M === 'dig' ? some(g.rubble(), 'row', 'rows') : some(40 - g.lines, 'line', 'lines')} to go. Tap to try again` : g.over ? `${some(g.score, 'point', 'points')}${g.score && M !== 'calm' && g.score > was ? ', your best yet' : ''}. Tap to go again` : begun ? 'Tap to go on' : 'Tap to play'; q('[data-a=fresh]').hidden = g.over || !begun; perch(q('#gc'), begun ? .5 : 0); q('#gc').hidden = false;
   }
   const old = () => [M === 'rush' ? G.rush : G.best, RACE ? G[M] : 0]; let [was, wasTime] = old(), late = 0, lv = g.level;
   function landed(r) {
@@ -73,7 +74,7 @@ function blocksView(el, app) {
   el.onpointerup = el.onpointercancel = e => { if (held[e.pointerId] === 'down') soft = false; if (repBy === e.pointerId) letGo(); delete held[e.pointerId]; };
   el.onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'home') app.home(); if (a === 'hold' && !paused && g.hold()) { app.sfx('turn'); if (g.over || g.note) landed([]); } if (a === 'fresh') { store(); fresh(); } if (a === 'mode') modes(); };
   function modes(mode = M, start = G.start) { // nothing changes until Start
-    const best = { classic: G.best && `Best ${G.best.toLocaleString()}`, sprint: G.sprint && `Best ${clock(G.sprint)}`, calm: G.calm && `Most lines ${G.calm.toLocaleString()}`, dig: G.dig && `Best ${clock(G.dig)}`, rush: G.rush && `Best ${G.rush.toLocaleString()}` };
+    const best = blocksBest(G);
     const waits = mode === M ? started() : G.kept[mode]; // each way to play keeps its own game
     app.sheet(`<h2 class="h2">Falling Blocks</h2><div role="radiogroup">${BLOCK_MODES.map(([k, t, d]) => `<button class="line" role="radio" data-m="${k}" aria-checked="${k === mode}"><span><b>${t}</b><small>${d}${best[k] ? '. ' + best[k] : ''}</small></span><i class="dot"></i></button>`).join('')}</div>
       ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Start over</button>' : '<button class="pill wide" data-n="new">Start</button>'}${howRow('blocks')}`, e => {

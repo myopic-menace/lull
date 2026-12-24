@@ -138,7 +138,7 @@ function runnerView(el, app) {
     const [k, n] = runGoal(save.goal), have = { gems: coins, metres: dist, ...R }[k]; if (have < n) return;
     save.goal++; app.save(); app.sfx('win'); app.buzz('tap'); app.say('Goal done. Next: ' + goalWords(save.goal));
   }
-  function over() { mode = 'over'; goal(); dead = t; hit = .35; const m = Math.floor(dist), top = count(); app.sfx('hit'); app.buzz('hit'); q('#gs').textContent = m + ' m'; q('#gn').textContent = coins; q('#gt').textContent = top ? 'New best' : NAME; q('#gm').textContent = top ? `${m.toLocaleString()} m. Tap to go again` : `${m.toLocaleString()} m this time, ${best.toLocaleString()} m best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 500); }
+  function over() { mode = 'over'; goal(); dead = t; hit = .35; const m = Math.floor(dist), top = count(); app.sfx('hit'); app.buzz('hit'); q('#gs').textContent = m.toLocaleString() + ' m'; q('#gn').textContent = coins; q('#gt').textContent = top ? 'New best' : NAME; q('#gm').textContent = top ? `${m.toLocaleString()} m. Tap to go again` : `${m.toLocaleString()} m this time, ${best.toLocaleString()} m best. Tap to go again`; q('#gc').hidden = false; setTimeout(() => { if (mode === 'over') q('#gp').hidden = false; }, 500); }
   const goal = () => { q('#go').innerHTML = 'Goal: ' + goalWords(save.goal) + app.quickLine('run'); };
   function brain() { // plays by itself until you do
     if (chunks.some(c => c.split.visible && c.position.z < -HOLE / 2 && c.position.z > -HOLE / 2 - 2 - sp * .08)) return act.up();
@@ -181,7 +181,7 @@ function runnerView(el, app) {
     cam.position.set(px * .55 + (hit > 0 ? Math.sin(t * 80) * hit * .3 : 0), 4 + y * .2, 6.100); cam.lookAt(px * .45, 1.150 + y * .2, -6);
     lift += ((mode === 'play' ? 0 : 1) - lift) * Math.min(1, dt * 5); cam.setViewOffset(412, H, 0, lift * H * .13, 412, H); // while the card is up, the runner stands above it
     if (mark !== null) { const z = dist - mark; line.visible = z > -85 && z < 4; line.position.z = z; if (z > 0 && !line.done) { line.done = true; app.sfx('win'); q('#gs').classList.add('best'); } }
-    if (mode !== 'over') { q('#gs').textContent = Math.floor(dist) + ' m'; q('#gn').textContent = coins; const p = (pull > 0 ? `<span>${ico('magnet')}${Math.ceil(pull)}</span>` : '') + (guarded ? `<span>${ico('shield')}1</span>` : ''); if (p !== shown) q('#pw').innerHTML = shown = p; }
+    if (mode !== 'over') { q('#gs').textContent = Math.floor(dist).toLocaleString() + ' m'; q('#gn').textContent = coins; const p = (pull > 0 ? `<span>${ico('magnet')}${Math.ceil(pull)}</span>` : '') + (guarded ? `<span>${ico('shield')}1</span>` : ''); if (p !== shown) q('#pw').innerHTML = shown = p; }
   }
   const draw = () => gl.render(world, cam);
   reset(); for (let i = 0; i < 40; i++) step(1 / 60);

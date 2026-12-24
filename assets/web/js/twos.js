@@ -25,7 +25,7 @@ function twosView(el, app) {
     G.best = Math.max(G.best, G.cur.score); G.top = Math.max(G.top || 0, Twos.top(G.cur)); S.top = Math.max(S.top, G.top); q('#sc').textContent = G.cur.score.toLocaleString(); q('#bs').textContent = G.best.toLocaleString(); q('#tp').textContent = Twos.top(G.cur); q('[data-a=undo]').disabled = !G.past.length;
     const high = Twos.top(G.cur) >= (N === 3 ? 128 : 512); if (high && top - barTop(app) > 96 && !q('#cat').firstChild) q('#cat').innerHTML = CATS.svg(CATS.ofDay(dayNumber()), 'perch'); else if (!high) q('#cat').innerHTML = ''; // one moves in when you get far
     q('.tip').innerHTML = (S.top < 32 ? 'Swipe to slide the tiles' : app.goalLine('twos')) + app.quickLine('twos');
-    if (Twos.stuck(G.cur)) endBox(el, 'No moves left', `${G.cur.score.toLocaleString()} points${G.beat && G.cur.score > G.beat ? ', your best yet' : ''}. Highest tile ${Twos.top(G.cur).toLocaleString()}`); else q('.winbox')?.remove();
+    if (Twos.stuck(G.cur)) endBox(el, 'No moves left', `${some(G.cur.score, 'point', 'points')}${G.beat && G.cur.score > G.beat ? ', your best yet' : ''}. Highest tile ${Twos.top(G.cur)}`); else q('.winbox')?.remove();
   }
   const keep = () => { G.past.push(G.cur); if (G.past.length > 20) G.past.shift(); };
   function go(d) {

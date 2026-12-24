@@ -3,6 +3,7 @@ package com.ev.lull;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.AssetManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.media.AudioManager;
@@ -115,6 +116,13 @@ public class MainActivity extends Activity {
         if (ready && web != null) web.evaluateJavascript("window.Lull&&Lull.insets(" + top + "," + bottom + ")", null);
     }
 
+    /** The size of text chosen in Android's settings can change while the app is open. */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (ready && web != null) web.evaluateJavascript("window.Lull&&Lull.text(" + c.fontScale + ")", null);
+    }
+
     /** Between these two heights a swipe from the side belongs to the game, not to Android's back gesture. */
     private void edges() {
         if (web == null) return;
@@ -191,6 +199,10 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** How large text is set in Android, 1 is usual. The page makes its own text larger where there is room. */
+        @JavascriptInterface
+        public float text() { return getResources().getConfiguration().fontScale; }
 
         @JavascriptInterface
         public String version() { return BuildConfig.VERSION; }
