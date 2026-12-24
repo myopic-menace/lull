@@ -65,17 +65,18 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   // Everything in one file. Android asks where it goes, or which one to open.
   function copies() {
     say(''); const before = localStorage.getItem(Copy.BEFORE);
-    sheet(`<h2 class="h2">Keep a copy</h2><p>One file with ${several() ? 'every player’s' : 'all your'} scores, settings and saved games. Keep it somewhere safe, or open it in Lull on a new phone.</p><button class="pill wide" data-n="1">Save a copy</button><button class="pill plain wide" data-i="1">Open a copy</button>${before ? '<button class="pill plain wide" data-u="1">Undo the last copy you opened</button>' : ''}`, e => {
+    sheet(`<h2 class="h2">Keep a copy</h2><p>One file with ${several() ? 'every player’s' : 'all your'} scores, settings and saved games. Keep it somewhere safe, or open it in Lull on a new phone.</p><button class="pill wide" data-n="1">Save a copy</button><button class="pill plain wide" data-i="1">Open a copy</button>${before ? `<button class="pill plain wide" data-u="1">${undone(before) ? 'Bring back the copy you undid' : 'Undo the last copy you opened'}</button>` : ''}`, e => {
       const hit = k => e.target.closest(`[data-${k}]`); if (hit('n') || hit('i') || hit('u')) sfx('tap');
       if (hit('n')) { save(); window.LullNative.copyOut(`Lull ${new Date().toLocaleDateString('sv')}.json`); } if (hit('i')) window.LullNative.copyIn(); if (hit('u')) bring(before, true);
     }, { up: settings });
   }
+  const undone = t => { try { return JSON.parse(t).undone === 1; } catch (e) { return false; } }; // the last copy was undone, so what is kept now is that copy
   function bring(text, undo) { // asks first, and what was here can be put back
-    const o = Copy.read(text); if (!o) return say('That file isn’t a copy from Lull'); const names = Copy.names(o), now = Copy.names(Copy.read(Copy.make(localStorage)) || { players: null, saves: {} }), list = l => l.map(esc).join(', ');
-    sheet(`<h2 class="h2">${undo ? 'Put back what was here?' : 'Open this copy?'}</h2><p>${o.when ? `From ${new Date(o.when).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${names.length > 1 ? ', with ' + list(names) : ''}. ` : ''}It takes the place of ${now.length > 1 ? `everything of ${list(now)}` : 'your scores and saved games'} on this phone.${undo ? '' : ' You can undo it from Settings.'}</p><button class="pill wide" data-n="1">Leave it as it is</button><button class="pill plain wide" data-y="1">${undo ? 'Put it back' : 'Open the copy'}</button>`, e => {
+    const o = Copy.read(text); if (!o) return say('That file isn’t a copy from Lull'); const redo = undo && undone(text), names = Copy.names(o), now = Copy.names(Copy.read(Copy.make(localStorage)) || { players: null, saves: {} }), list = l => l.map(esc).join(', ');
+    sheet(`<h2 class="h2">${redo ? 'Bring the copy back?' : undo ? 'Put back what was here?' : 'Open this copy?'}</h2><p>${o.when ? `From ${new Date(o.when).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${names.length > 1 ? ', with ' + list(names) : ''}. ` : ''}It takes the place of ${now.length > 1 ? `everything of ${list(now)}` : 'your scores and saved games'} on this phone.${undo ? '' : ' You can undo it from Settings.'}</p><button class="pill wide" data-n="1">Leave it as it is</button><button class="pill plain wide" data-y="1">${redo ? 'Bring it back' : undo ? 'Put it back' : 'Open the copy'}</button>`, e => {
       if (e.target.closest('[data-n]')) { sfx('tap'); closeSheet(); } if (!e.target.closest('[data-y]')) return; save();
-      if (!Copy.put(localStorage, o, Copy.make(localStorage, window.LullNative?.version?.() || '', Date.now()))) return say('Your phone is out of space, so nothing was changed');
-      who = Players.read(localStorage); Object.assign(data, load(Players.slot(who.now))); closeSheet(); spare(); home(); sfx('win'); say(undo ? 'Everything is back' : 'The copy is open');
+      if (!Copy.put(localStorage, o, Copy.make(localStorage, window.LullNative?.version?.() || '', Date.now(), undo && !redo))) return say('Your phone is out of space, so nothing was changed');
+      who = Players.read(localStorage); Object.assign(data, load(Players.slot(who.now))); closeSheet(); spare(); home(); sfx('win'); say(redo ? 'The copy is back' : undo ? 'Everything is back' : 'The copy is open');
     }, { up: copies });
   }
   // Players: each has saves of their own. Only ever opened from the opening screen, so no game is running.
@@ -163,7 +164,8 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   const quickLine = g => { const day = dayNumber(), Q = data.daily.quick, t = quickOf(day); return t.game !== g || Q.done[day] ? '' : `<br>Today: ${quickSay(t)}${soFar(t.kind, t.n, Q.day === day ? Q.n : 0)}`; };
 
   // ---- games: drawn 412 units wide, scaled to the screen
-  const app = { data, daily: 0, racing: 0, // racing: the day whose race is on, 0 for a game of your own
+  const app = { data, daily: 0, racing: 0, drawing: false, // drawing: a Nonogram of your own is on the table, not a puzzle
+    // racing: the day whose race is on, 0 for a game of your own
     race(on) { app.racing = on ? dayNumber() : 0; sfx('tap'); app.redraw(); },
     rivals: g => several() ? who.list.filter(p => p.id !== who.now).flatMap(p => { const r = load(Players.slot(p.id))[g].race; return r?.day === app.racing && r.best && Array.isArray(r.path) ? [{ name: p.name, best: r.best, path: r.path }] : []; }) : [], // the others who ran it today
     drawings: () => who.list.flatMap(p => (p.id === who.now ? data : load(Players.slot(p.id))).nono.drawn.map(d => ({ ...d, who: p.id, by: p.name, mine: p.id === who.now }))),
@@ -191,8 +193,8 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   let three;
   const need3D = () => three = three || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/three.min.js'; s.onload = ok; s.onerror = e => { three = null; no(e); }; document.body.append(s); });
   let asked = 0;
-  function open(g, day = 0, race = 0) { const n = ++asked; app.daily = day; app.racing = race; if (g === 'run') need3D().then(() => { if (n === asked && $('sheet').hidden) show('run'); }, () => say('This game couldn’t open')); else show(g); } // unless you went elsewhere while it loaded
-  function goHome() { closeSheet(); say(''); app.daily = app.racing = 0; show('home'); }
+  function open(g, day = 0, race = 0) { const n = ++asked; app.drawing = false; app.daily = day; app.racing = race; if (g === 'run') need3D().then(() => { if (n === asked && $('sheet').hidden) show('run'); }, () => say('This game couldn’t open')); else show(g); } // unless you went elsewhere while it loaded
+  function goHome() { closeSheet(); say(''); app.drawing = false; app.daily = app.racing = 0; show('home'); }
 
   // The screen stays on while you think: until four minutes after the last touch, and never on the opening screen.
   let lit = false, dimT; const dim = () => { clearTimeout(dimT); if (lit) { lit = false; window.LullNative?.awake?.(false); } };
@@ -203,7 +205,7 @@ const GAMES = { fly: flyerView, run: runnerView, twos: twosView, blocks: blocksV
   window.Lull = {
     insets(t, b) { if (t === top && b === bottom) return; top = t; bottom = b; if (where === 'home') home(); else if (!view?.pause) { closeSheet(); show(where); } },
     text(n) { larger = n; text(); },
-    back() { if (!$('sheet').hidden) { if (onUp) { sfx('tap'); onUp(); } else closeSheet(); return true; } if (where === 'home') return false; const why = $('game').querySelector('.why'); if (why) { why.close(); return true; } if (view?.pause?.()) return true; goHome(); return true; },
+    back() { if (!$('sheet').hidden) { if (onUp) { sfx('tap'); onUp(); } else closeSheet(); return true; } if (where === 'home') return false; const why = $('game').querySelector('.why'); if (why) { why.close(); return true; } if (view?.pause?.() || view?.back?.()) return true; goHome(); return true; },
     copy() { save(); return Copy.make(localStorage, window.LullNative?.version?.() || '', Date.now()); }, // Android writes it to the file you chose
     copied(ok) { if (ok) closeSheet(); say(ok ? 'Your copy is saved' : 'The copy couldn’t be saved. Try another place'); },
     opened(t) { if (t === null) return say('That file couldn’t be opened'); if (where !== 'home') goHome(); bring(t); },

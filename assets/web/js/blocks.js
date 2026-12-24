@@ -42,7 +42,7 @@ function blocksView(el, app) {
   }
   let shown = '';
   function hud() {
-    const n = [g.score, g.held, g.canHold, g.queue.slice(0, 3), g.lines, TIMED || VS ? Math.floor(g.time) : 0, g.sent].join(); if (n === shown) return; shown = n;
+    const n = [g.score, g.held, g.canHold, g.queue.slice(0, 3), g.lines, TIMED || VS ? Math.floor(g.time) : 0, g.sent, VS && boltGames(G)[0]].join(); if (n === shown) return; shown = n;
     const put = (k, v) => { const d = q('#' + k); if (d) d.textContent = v; };
     put('sc', g.score.toLocaleString()); put('ln', M === 'sprint' ? Math.max(0, 40 - g.lines) : g.lines.toLocaleString()); put('lv', g.level); put('tm', clock(M === 'rush' ? Math.ceil(Blocks.RUSH - g.time) : g.time)); if (M === 'dig') put('dg', g.rubble()); if (VS) { put('st', g.sent); put('wn', boltGames(G)[0].toLocaleString()); } put('bs', RACE ? (G[M] ? clock(G[M]) : 'None') : M === 'rush' ? Math.max(G.rush, g.score).toLocaleString() : Math.max(G.calm, g.lines).toLocaleString()); small(q('#hc'), g.held ? [g.held] : []); q('#hc').style.opacity = g.canHold ? 1 : .4; small(q('#nc'), g.queue.slice(0, 3));
   }
@@ -113,12 +113,12 @@ function blocksView(el, app) {
   }
   function modes(mode = M, start = G.start, foe = G.foe) { // nothing changes until Start
     const best = blocksBest(G);
-    const waits = mode === M ? started() : G.kept[mode]; // each way to play keeps its own game
+    const waits = mode === M ? started() && g : G.kept[mode], later = waits && (mode === 'versus' ? waits.foe?.bot.level !== foe : mode === 'classic' && waits.start !== start); // each way to play keeps its own game. A choice made now counts from the next one
     app.sheet(`<h2 class="h2">Falling Blocks</h2><div role="radiogroup">${BLOCK_MODES.map(([k, t, d]) => `<button class="line" role="radio" data-m="${k}" aria-checked="${k === mode}"><span><b>${t}</b><small>${d}${best[k] ? '. ' + best[k] : ''}</small></span><i class="dot"></i></button>`).join('')}</div>
-      ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}${mode === 'versus' ? `<h2 class="h2">How good is Bolt?</h2><div class="seg">${BOLT_PLAYS.map(([k, t]) => `<button data-f="${k}" aria-pressed="${k === foe}">${t}</button>`).join('')}</div><p class="rules">${BOLT_PLAYS.find(b => b[0] === foe)[2]}${G.versus[foe] ? `. You’ve won ${G.versus[foe][0].toLocaleString()} and lost ${G.versus[foe][1].toLocaleString()}` : ''}</p>` : ''}${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Start over</button>' : '<button class="pill wide" data-n="new">Start</button>'}${howRow('blocks')}`, e => {
+      ${mode === 'classic' ? `<h2 class="h2">Start at level</h2><div class="seg">${[1, 3, 5, 8, 12].map(n => `<button data-l="${n}" aria-pressed="${n === start}">${n}</button>`).join('')}</div>` : ''}${mode === 'versus' ? `<h2 class="h2">How good is Bolt?</h2><div class="seg">${BOLT_PLAYS.map(([k, t]) => `<button data-f="${k}" aria-pressed="${k === foe}">${t}</button>`).join('')}</div><p class="rules">${BOLT_PLAYS.find(b => b[0] === foe)[2]}${G.versus[foe] ? `. You’ve won ${G.versus[foe][0].toLocaleString()} and lost ${G.versus[foe][1].toLocaleString()}` : ''}</p>` : ''}${later ? `<p class="rules">Your game goes on ${mode === 'versus' ? 'against the Bolt it began with' : 'as it began'}. This is for the next one.</p>` : ''}${waits ? '<button class="pill wide" data-n="go">Go on with your game</button><button class="pill plain wide" data-n="new">Start over</button>' : '<button class="pill wide" data-n="new">Start</button>'}${howRow('blocks')}`, e => {
       const m = e.target.closest('[data-m]')?.dataset.m, l = e.target.closest('[data-l]')?.dataset.l, f = e.target.closest('[data-f]')?.dataset.f; if (m || l || f) { app.sfx('tap'); modes(m || mode, l ? +l : start, f || foe); }
-      const n = e.target.closest('[data-n]')?.dataset.n; if (!n) return; app.closeSheet(); if (n === 'go' && mode === M) return;
-      store(); left = true; if (mode !== M && started()) G.kept[M] = G.cur; G.cur = n === 'go' ? G.kept[mode] : null; delete G.kept[mode]; G.mode = mode; G.start = start; G.foe = foe; app.save(); app.redraw();
+      const n = e.target.closest('[data-n]')?.dataset.n; if (!n) return; app.closeSheet(); G.start = start; G.foe = foe; app.save(); if (n === 'go' && mode === M) return;
+      store(); left = true; if (mode !== M && started()) G.kept[M] = G.cur; G.cur = n === 'go' ? G.kept[mode] : null; delete G.kept[mode]; G.mode = mode; app.save(); app.redraw();
     });
   }
   draw(); hud(); card(); run();
