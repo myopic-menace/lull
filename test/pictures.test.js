@@ -9,5 +9,5 @@ test('Every mural piece can be solved without guessing, and stays as it was rele
   for (const p of PIECES) { A.ok(p.art.length === 10 && p.art.every(r => r.length === 10 && [...r].every(c => /^#[0-9A-F]{6}$/.test(tint(c, p.pal)))), p.key); const c = Non.clues(p.art.map(r => [...r].map(c => filled(c) ? '#' : '.').join(''))); A.ok(Non.solve(c).done, p.key); A.ok([...c.rows, ...c.cols].every(l => l.length), p.key + ' has an empty line'); }
   const hash = l => require('node:crypto').createHash('sha1').update(JSON.stringify(l.map(p => [p.key, p.art]))).digest('hex');
   A.equal(hash(PIECES.slice(0, 72)), '93b0d4779d97350a3eabc42d2d9dc6c50eb6f915'); // out since 0.9
-  A.equal(hash(PIECES.slice(72)), 'ce69dfcea807be202c6f56bc85f8f39f019fe5c5'); // out since 0.15
+  A.equal(hash(PIECES.slice(72)), 'ce69dfcea807be202c6f56bc85f8f39f019fe5c5'); // out since 0.14
 });
