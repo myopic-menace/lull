@@ -66,6 +66,48 @@
     return full.find(t => { const d = pile(s, t); return suitOf(s.suits, d[d.length - 1]) === suitOf(s.suits, c); }) || full[0] || (n < p.length ? ok[0] : null) || null;
   }
   const won = s => s.f.length === 8;
-  const api = { rank, suitOf, deal, pile, run, canLift, canMove, move, canDraw, draw, order, moves, useful, hint, best, won };
+  // Looks for a real way to win from here, keeping the most orderly tables of every stage of the stock. It knows the hidden cards, so a
+  // hint from here never leads astray. Call step() again and again: undefined while it looks, null when it found nothing, or the moves.
+  // A column is a text of its cards and is worked out only once, so thousands of tables a second can be tried.
+  const cols = new Map(); let mix = 1;
+  function column(suits, down, text) {
+    const k = suits + ',' + down + ',' + text, known = cols.get(k); if (known) return known;
+    const p = [...text].map(c => c.charCodeAt(0) - 65), n = p.length, c = { text, down, n, top: n ? p[n - 1] % 13 : -1, run: 0, v: 0, id: 0 };
+    if (!n) c.v = 26; else {
+      c.v = -down * 14; let same = 1; c.run = 1;
+      for (let i = down + 1; i < n; i++) { const join = p[i - 1] % 13 === p[i] % 13 + 1, one = join && p[i] - p[i - 1] === -1; same = one ? same + 1 : 1; c.v += one ? 6 + same * .5 : join ? 2.5 : -1.5; } c.run = same;
+      if (!down && p[0] % 13 === 12) c.v += 5;
+    }
+    mix = (mix * 48271) % 2147483647; const a = mix; mix = (mix * 48271) % 2147483647; c.id = a * 131072 + mix % 131072; // tables with the same columns in another order add up to the same number
+    if (cols.size > 60000) cols.clear(); cols.set(k, c); return c;
+  }
+  function search(s0, wide, luck = 0) { // luck: another number tries the same tables in a slightly different order
+    const suits = s0.suits, text = p => p.map(c => String.fromCharCode(65 + rank(c) + 13 * suitOf(suits, c))).join(''), stock = [...text(s0.s)], sum = l => l.reduce((a, c) => a + c.id, 0), worth = l => l.reduce((a, c) => a + c.v, 0);
+    const settled = (down, t, o) => { // the same as settle() above
+      let c = column(suits, down, t); if (c.run === 13) { o.f++; c = column(suits, down, t.slice(0, -13)); } return c.n && c.down === c.n ? column(suits, c.down - 1, c.text) : c;
+    };
+    const first = { t: s0.t.map((p, i) => column(suits, s0.down[i], text(p))), left: stock.length, f: s0.f.length, n: 0, up: null, m: null }; first.w = worth(first.t); first.h = sum(first.t);
+    let beam = [first]; const seen = new Set();
+    const line = o => { const l = []; for (; o.up; o = o.up) l.push(o.m); return l.reverse(); };
+    function step() {
+      const next = []; let end = null;
+      const add = (s, m, t, f, left, w, h, more) => { const k = h + left; if (f === 8) end = { up: s, m }; if (seen.has(k)) return; seen.add(k); next.push({ t, f, left, w, h, n: s.n + 1, up: s, m, v: w + f * 130 - s.n * .2 + more + (luck ? k * luck % 1009 / 126 : 0) }); };
+      for (const s of beam) {
+        const gap = s.t.findIndex(c => !c.n); let better = false;
+        for (let i = 0; i < 10; i++) { const a = s.t[i]; if (!a.n) continue;
+          for (let j = 0; j < 10; j++) { if (i === j) continue; const b = s.t[j]; let n;
+            if (b.n) { n = b.top - a.top; if (n < 1 || n > a.run) continue; } else { if (j !== gap || a.run === a.n) continue; n = a.run; }
+            const o = { f: s.f }, t = s.t.slice(); t[i] = settled(a.down, a.text.slice(0, -n), o); t[j] = settled(b.down, b.text + a.text.slice(-n), o);
+            const w = s.w - a.v - b.v + t[i].v + t[j].v; if (w + o.f * 130 > s.w + s.f * 130 + .01) better = true;
+            add(s, { from: 't' + i, n, to: 't' + j }, t, o.f, s.left, w, s.h - a.id - b.id + t[i].id + t[j].id, 0); if (end) return line(end);
+          } }
+        if (s.left && (gap < 0 || s.t.reduce((a, c) => a + c.n, 0) < 10)) { const o = { f: s.f }, t = s.t.map((c, i) => settled(c.down, c.text + stock[s.left - 1 - i], o)); add(s, { draw: true }, t, o.f, s.left - 10, worth(t), sum(t), better ? 0 : 25); if (end) return line(end); }
+      }
+      const by = {}; next.sort((a, b) => b.v - a.v); beam = next.filter(o => (by[o.left] = (by[o.left] || 0) + 1) <= wide); // some from every stage of the stock
+      return beam.length && beam[0].n < 600 ? undefined : null;
+    }
+    return { step };
+  }
+  const api = { search,  rank, suitOf, deal, pile, run, canLift, canMove, move, canDraw, draw, order, moves, useful, hint, best, won };
   if (typeof module !== 'undefined') module.exports = api; else root.Spider = api;
 })(this);

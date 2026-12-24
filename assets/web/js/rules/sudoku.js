@@ -107,7 +107,9 @@
     }
   }
   const LEVELS = kind === 'diagonal' ? { easy: 36, medium: 28, hard: 23, expert: 19 } : { easy: 40, medium: 32, hard: 27, expert: 24 }; // numbers shown
-  function make(level, rnd) {
+  // deeper: Hard asks for one step more than the simple ones. The puzzles of the day were made without, and must stay as they are.
+  function make(level, rnd, deeper) {
+    const more = deeper && level === 'hard';
     for (let go = 0; ; go++) {
       const o = {}; solve(Array(81).fill(0), 1, rnd, o);
       const g = o.grid.slice(), order = [...Array(41).keys()]; for (let i = 40; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]]; }
@@ -115,9 +117,9 @@
       for (const i of order) { // take numbers away in opposite pairs, as printed puzzles do
         const n = i === 40 ? 1 : 2; if (left - n < LEVELS[level]) continue;
         const a = g[i], b = g[80 - i]; g[i] = g[80 - i] = 0;
-        if (level === 'expert' ? grade(g) : simple(g)) left -= n; else { g[i] = a; g[80 - i] = b; }
+        if (level === 'expert' ? grade(g) : more ? think(g, 2) : simple(g)) left -= n; else { g[i] = a; g[80 - i] = b; }
       }
-      const tier = level === 'expert' ? grade(g) : 1; if (level !== 'expert' || tier > 1 || go > 30) return { level, ...(kind === 'classic' ? {} : { kind }), puzzle: g, answer: o.grid, tier };
+      const tier = level === 'expert' || more ? grade(g) : 1; if ((level !== 'expert' && !more) || tier > 1 || go > 30) return { level, ...(kind === 'classic' ? {} : { kind }), puzzle: g, answer: o.grid, tier };
     }
   }
   const wrong = g => new Set(cages.filter(k => k.c.every(i => g[i]) && k.c.reduce((a, i) => a + g[i], 0) !== k.n).flatMap(k => k.c)); // full, but not the right sum
@@ -137,19 +139,19 @@
   }
   // shown: numbers given at the start. ways: how much thinking it may ask for. more: how many numbers may be added where that gets stuck.
   const SUM_LEVELS = { easy: { shown: 22, sizes: [2, 2, 3], top: 1, more: 14 }, medium: { shown: 10, sizes: [2, 2, 3, 3], top: 2, more: 8 }, hard: { shown: 3, sizes: [2, 3, 3, 4], top: 3, more: 4 }, expert: { shown: 0, sizes: [2, 3, 3, 4], top: 4, more: 2 } };
-  function makeSums(level, rnd) {
+  function makeSums(level, rnd, deeper) { // deeper: Medium looks for one that asks for more than Easy does
     const L = SUM_LEVELS[level]; let best = null;
     for (let go = 0; ; go++) {
       const o = {}; classic.solve(Array(81).fill(0), 1, rnd, o); const a = o.grid, cages = fence(a, L.sizes, rnd), R = rules('sums', cages), p = Array(81).fill(0), any = l => l[(rnd() * l.length) | 0];
       for (const k of cages) if (k.c.length === 1) p[k.c[0]] = 0; for (let n = 0; n < L.shown;) { const i = (rnd() * 81) | 0; if (!p[i]) { p[i] = a[i]; n++; } }
       const done = R.think(p, L.top, g => { if (best && added(p, L) >= best.more) return -1; const i = any(g.flatMap((v, j) => v ? [] : [j])); return (p[i] = a[i], i); });
-      const more = p.filter(Boolean).length - L.shown; if (done && (!best || more < best.more)) best = { more, v: { level, kind: 'sums', cages, puzzle: p, answer: a, tier: done } };
+      const more = p.filter(Boolean).length - L.shown; if (deeper && level === 'medium' && done === 1 && go < 25) continue; if (done && (!best || more < best.more)) best = { more, v: { level, kind: 'sums', cages, puzzle: p, answer: a, tier: done } };
       if (best && (best.more <= L.more || go > 25)) return best.v;
     }
   }
   const added = (p, L) => p.filter(Boolean).length - L.shown;
   // The rules for a saved game.
   let last = null; const of = p => p.kind === 'sums' ? last && last.cages === p.cages ? last : last = rules('sums', p.cages) : p.kind === 'diagonal' ? diagonal : classic;
-  const api = { ...classic, of, make: (level, rnd, kind) => kind === 'sums' ? makeSums(level, rnd) : (kind === 'diagonal' ? diagonal : classic).make(level, rnd) };
+  const api = { ...classic, of, make: (level, rnd, kind, deeper) => kind === 'sums' ? makeSums(level, rnd, deeper) : (kind === 'diagonal' ? diagonal : classic).make(level, rnd, deeper) };
   if (typeof module !== 'undefined') module.exports = api; else root.Sudoku = api;
 })(this);

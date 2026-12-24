@@ -13,6 +13,8 @@ Small games for a spare moment, and Solitaire. Android, offline, no ads, no perm
 - `js/app.js` saving, screens, sheets. `js/rules/` the rules of each game, with no screen code.
 - `js/solitaire.js` the card table; `js/solitaire-kinds.js` what is different in each kind (TriPeaks and Pyramid share `js/rules/peaks.js`). `js/daily.js` today's puzzles. A game asks `app.slot(...)` where it is kept, so a daily never touches your own game.
 - `js/goals.js` the goals. A game calls `app.did(game, { kind: how many })` when something happens and shows what it gets back. The flyer and Rooftop Dash keep their own lists. Changing `QUICK` changes the goal of the day.
+- `js/road.js` the long road: a hundred Solitaire deals, chosen by `tools/make-road.js`. Never change it, since people have stars there. `js/spider-lines.js` holds a win for each four-suit Spider deal, made by `tools/make-spider-lines.js`; other Spider hints search while you wait (`Spider.search`).
+- The race of the day (bits.js, flyer.js, runner.js): the course comes from the date, in steps of 1/120 second so that it is the same on every phone. Anything that shapes the course must use `rand()`, never `Math.random()`. Your best try is saved as a path and drawn as a ghost.
 - Falling Blocks keeps one unfinished game for each way to play (`blocks.kept`), Nonogram one unfinished pattern (`nono.kept.pattern`).
 - `js/flyer.js`, `js/runner.js`, `js/twos.js`, `js/blocks.js`, `js/ratslap.js`, `js/nonogram.js`, `js/sudoku.js`, `js/mines.js` the screens. A game is drawn 412 units wide and scaled to the phone.
 - A sheet that opens from another one gives `sheet(...)` an `up`, so back returns to it. In the flyer and the runner the arrow and Android back both pause first, then leave.

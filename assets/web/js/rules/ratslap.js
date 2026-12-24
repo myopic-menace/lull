@@ -48,12 +48,15 @@
     if (!o.hands[who].length && o.due < 0 && o.turn === who) { if (o.chances) { o.chances = 0; o.due = o.owner; } else { o.turn = 1 - who; if (!o.hands[1 - who].length) o.due = 1 - who; } } // nobody has a card left: the pile goes to the other player
     return o;
   }
+  // Alice pushes the last card off the pile: it goes under, and what lay below it counts again.
+  function nudge(s) { if (s.winner >= 0 || s.due >= 0 || s.chances || s.pile.length - s.burnt < 3) return null; const o = copy(s); o.pile.unshift(o.pile.pop()); o.burnt++; return o; }
   // The computer: how long it takes to slap in seconds, or 0 if it misses this one.
   // match: Bolt keeps up with you. pace is about how long your own slaps take, in milliseconds.
-  const LEVELS = { easy: [.95, .35, .25], medium: [.68, .22, .1], hard: [.46, .14, .03] };
+  const LEVELS = { easy: [.95, .35, .25], medium: [.68, .22, .1], hard: [.46, .14, .03],
+    chip: [1, .35, .3], ash: [.84, .3, .2], magnus: [.66, .24, .1], alice: [.56, .2, .08], margot: [.47, .16, .05] }; // the cats
   function reaction(level, rnd, pace = 800) { const [mid, spread, miss] = level === 'match' ? [pace / 1000, pace / 3500, .05] : LEVELS[level]; return rnd() < miss ? 0 : Math.max(.22, mid + (rnd() + rnd() - 1) * spread); }
   // After every race for a pile: a win teaches Bolt how fast you were, a loss slows it down a little. So it settles where you win about half.
   const learn = (pace, won, ms) => Math.round(Math.max(280, Math.min(1800, won ? pace + (Math.min(ms, 2500) - pace) * .22 : pace * 1.05)));
-  const api = { learn, deal, slappable, canPlay, play, collect, slap, reaction, LEVELS };
+  const api = { nudge, learn, deal, slappable, canPlay, play, collect, slap, reaction, LEVELS };
   if (typeof module !== 'undefined') module.exports = api; else root.RatSlap = api;
 })(this);
