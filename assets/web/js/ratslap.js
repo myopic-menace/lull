@@ -53,7 +53,7 @@ function ratSlapView(el, app) {
   function over() {
     const me = s.winner === 0; if (!two && !s.counted) { s.counted = true; G[me ? 'won' : 'lost']++; G.row = me ? G.row + 1 : 0; G.bestRow = Math.max(G.bestRow, G.row); app.save(); }
     app.sfx(me || two ? 'win' : 'hit'); app.buzz(me || two ? 'win' : 'hit');
-    later(() => endBox(el, 'Game over', two ? `${me ? 'The bottom' : 'The top'} player wins` : me ? `You beat Bolt${G.row > 1 ? `, ${G.row} in a row` : ''}` : 'Bolt wins this one'), 700);
+    later(() => { const d = endBox(el, 'Game over', two ? `${me ? 'The bottom' : 'The top'} player wins` : me ? `You beat Bolt${G.row > 1 ? `, ${G.row} in a row` : ''}` : 'Bolt wins this one'); if (me || two) perch(d); }, 700);
   }
   function restart() { timers.forEach(clearTimeout); timers.clear(); G.cur = null; app.save(); app.sfx('flip'); app.redraw(); }
   el.onpointerdown = e => {

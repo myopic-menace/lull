@@ -38,6 +38,10 @@ const Sound = (() => {
     mark: () => tone(740, 740, .045, .1, 'triangle'),
     dig: () => hiss(700, 420, .07, .3, .8),
     slap: () => { hiss(1900, 500, .09, .9, .5); tone(230, 90, .1, .4); },
+    meow: ([, pitch, len]) => { const t = ac.currentTime, o = ac.createOscillator(), b = ac.createBiquadFilter(), g = ac.createGain(), f = 560 * pitch; // up, a little hold, and down again, through a mouth that opens and closes
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .8, t); o.frequency.exponentialRampToValueAtTime(f * 1.250, t + len * .3); o.frequency.exponentialRampToValueAtTime(f * .72, t + len);
+      b.type = 'bandpass'; b.Q.value = 2.500; b.frequency.setValueAtTime(700, t); b.frequency.exponentialRampToValueAtTime(1900 * pitch, t + len * .35); b.frequency.exponentialRampToValueAtTime(650, t + len);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + len * .2); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(b).connect(g).connect(out); o.start(t); o.stop(t + len + .02); },
     hit: () => { hiss(420, 110, .28, .9, .6); tone(150, 55, .3, .45); }
   };
   return { play(n, x) { try { if (wake()) PLAY[n](x); } catch (e) { /* no sound is fine */ } }, sleep() { if (ac && ac.state === 'running') ac.suspend(); } };
