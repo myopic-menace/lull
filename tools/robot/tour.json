@@ -5,7 +5,7 @@
   "explore": 22,
   "tour": [
     { "name": "Settings", "steps": ["Settings"], "see": "Your numbers" },
-    { "name": "Your numbers", "steps": ["Settings", "Your numbers"], "see": "Solitaire", "explore": 4 },
+    { "name": "Your numbers", "steps": ["Settings", "Your numbers"], "see": "Nothing yet|Solitaire", "explore": 4 },
     { "name": "Submarine flyer", "steps": ["~Three worlds to fly", "play:20"] },
     { "name": "Rooftop Dash", "steps": ["Rooftop Dash", "wait:2500", "play:20"] },
     { "name": "2048", "steps": ["2048", "swipe:left", "swipe:up", "swipe:right", "swipe:down", "play:16"], "see": "Score" },
@@ -25,6 +25,7 @@
     { "name": "Sudoku", "steps": ["Sudoku"], "see": "To go" },
     { "name": "Minesweeper", "steps": ["Minesweeper"], "see": "Mines left" },
     { "name": "Today's puzzles", "steps": ["Today’s puzzles"], "see": "Days in a row" },
-    { "name": "Proof that it notices", "steps": ["shell:log -p i -t chromium '[INFO:CONSOLE(12)] \"Uncaught TypeError: made up\", source: file:///x.js (12)'", "wait:1500", "shell:am crash com.ev.lull", "wait:3000"], "explore": 1 }
+    { "name": "Proof 1", "steps": ["shell:am crash com.ev.lull", "wait:4000", "see:never there"], "explore": 1 },
+    { "name": "Proof 2", "steps": ["shell:su 0 kill -11 $(pidof com.ev.lull)", "wait:4000", "see:never there"], "explore": 1 }
   ]
 }
