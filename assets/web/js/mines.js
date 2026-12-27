@@ -55,7 +55,7 @@ function minesView(el, app) {
       const o = s.open[i], f = s.flag[i], k = o ? 'open n' + s.count[i] : i === s.hit ? 'hit m' : f ? 'f' : ''; if (seen[i] === k) return; seen[i] = k;
       d.className = k; d.innerHTML = o ? s.count[i] || '' : k.endsWith('m') ? pic(MINE_ART.mine) : f ? pic(MINE_ART.flag) : '';
     });
-    q('#lf').textContent = s.n - s.flag.filter(Boolean).length; q('[data-a=mode]').classList.toggle('on', flagging); q('.tip').textContent = s.won || end ? '' : mv && c < 26 ? 'Tap a spot to go there' : flagging ? 'Tap to put down a flag' : 'Tap to open, hold to put down a flag';
+    q('#lf').textContent = s.n - s.flag.filter(Boolean).length; q('[data-a=mode]').classList.toggle('on', flagging); q('.tip').textContent = s.won || end ? '' : mv && c < 26 ? 'Tap a spot to go there' : flagging ? 'Tap to put down a flag' : 'Tap to open, hold to put down a flag'; if (!s.mines && Object.values(S.stats).every(g => !g.played)) q('.tip').innerHTML = newTo('mines');
   }
   const flag = i => { const o = Mines.mark(s, i); if (o === s) return; s = { ...o, t: s.t }; app.sfx('mark'); app.buzz('tap'); draw(); store(); };
   // The other mines stay hidden after a wrong tap, so that taking it back is still a fair game.

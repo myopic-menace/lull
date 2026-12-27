@@ -18,7 +18,7 @@ function blocksView(el, app) {
     <canvas id="bc" width="${C * 10 * Q}" height="${C * 20 * Q}" style="position:absolute;left:${X}px;top:${Y}px;width:${C * 10}px;height:${C * 20}px;border-radius:10px"></canvas>
     ${VS ? `<div class="rival" style="left:${FX}px;top:${Y}px;width:${F * 10}px">${BOLT}<b>Bolt</b><canvas id="fc" width="${F * 10 * Q}" height="${F * 20 * Q}" style="width:${F * 10}px;height:${F * 20}px"></canvas></div>` : ''}
     <div class="pad" style="bottom:${padB}px">${[['left', 'Left'], ['right', 'Right'], ['turn', 'Turn'], ['down', 'Down'], ['drop', 'Drop']].map(a => `<button data-k="${a[0]}" aria-label="${a[1]}">${ico(a[0])}</button>`).join('')}</div>
-    <div class="gcard glass" id="gc" style="bottom:auto;top:${Y + C * 7}px"><p class="h2" id="gt"></p><p id="gm"></p><p class="goal" id="go"></p><div class="row2"><button class="pill plain" data-a="fresh">Start over</button><button class="pill plain" data-a="mode">Change game</button></div></div>`;
+    <div class="gcard glass" id="gc" style="bottom:auto;top:${Y + C * 7}px"><p class="h2" id="gt"></p><p id="gm"></p><p class="goal" id="go"></p><div class="row2"><button class="pill plain" data-a="fresh">Start over</button><button class="pill plain" data-a="mode">Change game</button></div><button data-how="blocks">How to play</button></div>`;
   el.querySelector('.solbar').style.top = y0 + 'px';
   const q = s => el.querySelector(s), x = q('#bc').getContext('2d'); x.scale(Q, Q); const fx = VS && q('#fc').getContext('2d'); if (fx) fx.scale(Q, Q);
   function cell(c, a, b, s, k, ghost) {
@@ -82,7 +82,7 @@ function blocksView(el, app) {
   // Two thumbs can be down at once: remember which button each finger holds.
   const held = {}; let rep, repBy = null; const letGo = () => { clearTimeout(rep); clearTimeout(fast); clearInterval(rep); repBy = null; };
   el.onpointerdown = e => {
-    if (e.target.closest('[data-a],[data-cat]') || wake()) return;
+    if (e.target.closest('[data-a],[data-how],[data-cat]') || wake()) return;
     if (e.target.id === 'bc') { if (!pull) { const [a, b] = unit(el, e); pull = { id: e.pointerId, x: a, y: b, x0: a, y0: b, t: e.timeStamp, axis: '' }; } return; }
     const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
     held[e.pointerId] = k; act[k]();
