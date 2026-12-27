@@ -6,7 +6,7 @@ const SLAP_CATS = [['chip', 'Sleepy. Rolls over and forgets to slap'], ['ash', '
 const catsBeaten = G => SLAP_CATS.filter(([k]) => G.cats[k]?.[0]).length;
 function ratSlapView(el, app) {
   const G = app.data.slap, two = G.two, cat = two ? '' : G.foe, HIM = cat ? CATS.LOOK[cat].name : 'Bolt', LEVEL = cat || G.level, novice = !(G.won + G.lost) && !Object.keys(G.cats).length; deal = () => RatSlap.deal(Math.random, G.rules);
-  let s = G.cur = G.cur && G.cur.winner < 0 ? G.cur : deal(), timers = new Set(), turnNo = 0, note = null, since = 0; // since: when the pile became worth a slap
+  let s = G.cur = G.cur && G.cur.winner < 0 ? G.cur : deal(), timers = new Set(), turnNo = 0, note = null, fits = false, tight = false, since = 0; // since: when the pile became worth a slap
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
   // Bolt waits while a sheet is open or the app is away.
   const foe = (f, ms, id = turnNo) => later(() => { if (turnNo !== id) return; if (document.hidden || app.sheetOpen()) foe(f, ms, id); else f(); }, ms);
@@ -34,8 +34,15 @@ function ratSlapView(el, app) {
     const show = s.pile.slice(s.burnt).slice(-6), from = s.pile.length - show.length;
     q('.pile').innerHTML = show.length ? show.map((c, i) => { const r = (from + i) * 47 % 23 - 11; return `<div class="pc ${i === show.length - 1 ? 'top' : ''}" style="--r:${r}deg;--x:${((from + i) * 31 % 17) - 8 + i * 5 - 12}px;--y:${(from + i) * 13 % 11 - 5}px;--from:${s.lastBy === 1 ? -160 : 160}px">${cardFace(c)}</div>`; }).join('') : '<div class="hole"></div>';
     el.querySelectorAll('[data-d]').forEach(d => d.classList.toggle('on', RatSlap.canPlay(s, +d.dataset.d)));
-    if (!two) q('#go').innerHTML = (!novice ? app.goalLine('slap') : 'Tap your cards to play one. Slap the pile when two cards match, or match with one card between them.<br><button data-how="slap">New to this? How to play</button>') + app.quickLine('slap');
-    q('#c0').textContent = words(0); if (two) q('#c1').textContent = words(1);
+    if (!two) q('#go').innerHTML = (!novice ? app.goalLine('slap') : 'Tap your cards to play one. Slap the pile when two cards match, or match with one card between them.<br>' + newTo('slap')) + (tight ? '' : app.quickLine('slap'));
+    if (!two && !fits) fit(); q('#c0').textContent = words(0); if (two) q('#c1').textContent = words(1);
+  }
+  // Large text makes the words under your cards taller, so the line above them and the pile move up.
+  function fit() {
+    const over = () => q('.mine').offsetHeight + q('#c0').offsetHeight + 6 - (app.h - b0 - B); fits = true; q('#c0').textContent = words(0);
+    if (over() > 0 && novice) { tight = true; draw(); } // the daily goal can wait until you know the game
+    const up = over(); if (up <= 0) return;
+    const at = (A + B - up) / 2; q('#c0').style.top = B + 2 - up + 'px'; q('.pile').style.top = at - 125 + 'px'; q('.pile').style.transform = `scale(${Math.min(1.1, (B - up - A) / 250)})`; q('.hand').style.top = at - 100 + 'px';
   }
   const say = f => { note = f; draw(); later(() => { if (note === f) { note = null; draw(); } }, 1200); };
   function changed() {

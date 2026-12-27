@@ -31,7 +31,7 @@ function solitaireView(el, app) {
     ${topBar(app, [['tm', '', 'Time'], ['solS', '', second[0]], ['solM', '', K.third[0]]])}
     <div class="tbl" id="tbl" style="--cw:${W}px;--ch:${H}px"></div>
     ${footBar(app, [app.daily ? ['over', 'turn', 'Restart'] : R ? ['road', 'star', 'Stop ' + way.at] : ['new', 'new', 'New'], ['hint', 'hint', 'Hint'], ['undo', 'undo', 'Undo']])}
-    <button class="finish pill" data-a="finish" style="bottom:${foot + 80}px" hidden>Finish for me</button>`;
+    ${!cur.log.length && !Object.keys(way.stars).length && Object.values(save.stats).every(g => !g.played) ? `<p class="tip" style="bottom:${foot + 80}px">${newTo(kind)}</p>` : ''}<button class="finish pill" data-a="finish" style="bottom:${foot + 80}px" hidden>Finish for me</button>`;
   const tbl = el.querySelector('#tbl'), q = x => el.querySelector(x), slotAt = {}, slotEl = {};
   for (const [id, x, y, m] of K.slots) { const d = document.createElement('div'); d.className = 'slot'; d.style.cssText = `left:${x}px;top:${y}px`; if (m === null) d.hidden = true; d.innerHTML = m === 'turn' ? ico('turn') : m || ''; tbl.append(d); slotAt[id] = [x, y]; slotEl[id] = d; }
   const back = cardBack(), cards = [], at = [];
@@ -53,7 +53,7 @@ function solitaireView(el, app) {
       if (a.z !== z || a.off) d.style.zIndex = z; if (a.up !== up) d.classList.toggle('up', up);
       at[c] = { id, i, x, y, z, up };
     });
-    q('#solS').textContent = second[1](s); q('#solM').textContent = K.third[1](s); clock();
+    if (past.length) q('.tip')?.remove(); q('#solS').textContent = second[1](s); q('#solM').textContent = K.third[1](s); clock();
     q('[data-a=undo]').disabled = !past.length || cur.done; if (app.daily) q('[data-a=over]').disabled = !past.length || cur.done; q('.finish').hidden = cur.done || !ends(); 
   }
   // The moves that end the game by themselves, where that is certain.
